@@ -1,6 +1,9 @@
 """FastAPI entry point for the Day 01 chat exercise."""
+from .schemas import ChatResponse
 from contextlib import asynccontextmanager
 import httpx
+import logging
+from .model_client import usage_logger
 from .model_client import generate_answer, InvalidModelResponseError, validate_model_config
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -8,7 +11,18 @@ from pydantic import BaseModel, Field
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     validate_model_config()
-    yield
+
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    usage_logger.setLevel(logging.INFO)
+    usage_logger.propagate = False
+    usage_logger.addHandler(handler)
+
+    try:
+        yield
+    finally:
+        usage_logger.removeHandler(handler)
+        handler.close()
 
 
 app = FastAPI(title="EduFlow", lifespan=lifespan)
@@ -19,12 +33,12 @@ class ChatRequest(BaseModel):
 
 
 @app.post("/chat")
-async def chat(request: ChatRequest) -> dict[str, str]:
+async def chat(request: ChatRequest) -> ChatResponse:
     try:
-        answer = await generate_answer(request.message)
+        teaching_answer, usage = await generate_answer(request.message)
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Model request timed out") from None
     except (httpx.RequestError, httpx.HTTPStatusError, InvalidModelResponseError):
         raise HTTPException(status_code=502, detail="Model request failed") from None
 
-    return {"answer": answer}
+    return ChatResponse(result=teaching_answer, usage=usage)
