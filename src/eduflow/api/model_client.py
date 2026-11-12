@@ -68,85 +68,33 @@ def log_usage(
     }
     usage_logger.info("%s", json.dumps(record))
 
-async def generate_answer(message: str) -> tuple[TeachingAnswer, TokenUsage]:
-    """Return the generated text for one user message."""
-    base_url = os.environ.get("EDUFLOW_OLLAMA_URL", "http://127.0.0.1:11434")
-    model = os.environ["EDUFLOW_MODEL"]
-    timeout = float(os.environ.get("EDUFLOW_MODEL_TIMEOUT_SECONDS", "30"))
-
-    payload = {
+async def request_model_turn(
+    client: httpx.AsyncClient,
+    *,
+    base_url: str,
+    model: str,
+    messages: list[dict[str, object]],
+    tools: list[dict[str, object]] | None = None,
+) -> tuple[dict[str, object], TokenUsage]:
+    payload: dict[str, object] = {
         "model": model,
-        "messages": [
-            {
-                "role": "system",
-                "content": (
-                    "Return one JSON object with exactly three fields: "
-                    "answer (nonblank teaching text), key_points (one to five "
-                    "nonblank strings), and needs_teacher_review (a JSON boolean)."
-                ),
-            },
-            {"role": "user", "content": message},
-        ],
+        "messages": messages,
         "stream": False,
-        "format": TeachingAnswer.model_json_schema(),
     }
+    if tools is None:
+        payload["format"] = TeachingAnswer.model_json_schema()
+    else:
+        payload["tools"] = tools
 
-    request_id = str(uuid4())
-    started_at = monotonic()
-    usage = TokenUsage(input_tokens=None, output_tokens=None)
-    status = "internal_error"
+    response = await client.post(f"{base_url.rstrip('/')}/api/chat", json=payload)
+    response.raise_for_status()
 
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.post(
-                f"{base_url.rstrip('/')}/api/chat", json=payload
-            )
+        response_payload = response.json()
+    except (ValueError, RecursionError):
+        raise InvalidModelResponseError("Model response has an invalid format") from None
 
-        response.raise_for_status()
+    if not isinstance(response_payload, dict):
+        raise InvalidModelResponseError("Model response has an invalid format")
 
-        try:
-            response_payload = response.json()
-        except (ValueError, RecursionError):
-            raise InvalidModelResponseError(
-                "Model response has an invalid format"
-            ) from None
-
-        if not isinstance(response_payload, dict):
-            raise InvalidModelResponseError("Model response has an invalid format")
-
-        usage = extract_usage(response_payload)
-
-        try:
-            content = response_payload["message"]["content"]
-        except (KeyError, TypeError):
-            raise InvalidModelResponseError(
-                "Model response has an invalid format"
-            ) from None
-
-        teaching_answer = parse_teaching_answer(content)
-        status = "success"
-        return teaching_answer, usage
-
-    except httpx.TimeoutException:
-        status = "timeout"
-        raise
-    except httpx.HTTPStatusError:
-        status = "upstream_http_error"
-        raise
-    except httpx.RequestError:
-        status = "transport_error"
-        raise
-    except InvalidModelResponseError:
-        status = "invalid_output"
-        raise
-    except asyncio.CancelledError:
-        status = "cancelled"
-        raise
-    finally:
-        log_usage(
-            request_id=request_id,
-            model=model,
-            duration_ms=round((monotonic() - started_at) * 1000, 2),
-            status=status,
-            usage=usage,
-        )
+    return response_payload, extract_usage(response_payload)

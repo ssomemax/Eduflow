@@ -4,9 +4,10 @@ from contextlib import asynccontextmanager
 import httpx
 import logging
 from .model_client import usage_logger
-from .model_client import generate_answer, InvalidModelResponseError, validate_model_config
+from .model_client import InvalidModelResponseError, validate_model_config
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from eduflow.workers.qa import ToolExecutionError, run_qa
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -35,10 +36,11 @@ class ChatRequest(BaseModel):
 @app.post("/chat")
 async def chat(request: ChatRequest) -> ChatResponse:
     try:
-        teaching_answer, usage = await generate_answer(request.message)
+        teaching_answer, usage = await run_qa(request.message)
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Model request timed out") from None
     except (httpx.RequestError, httpx.HTTPStatusError, InvalidModelResponseError):
         raise HTTPException(status_code=502, detail="Model request failed") from None
-
+    except ToolExecutionError:
+        raise HTTPException(status_code=500, detail="Course tool failed") from None
     return ChatResponse(result=teaching_answer, usage=usage)

@@ -1,0 +1,291 @@
+import json
+import asyncio
+import os
+from time import monotonic
+from uuid import uuid4
+
+import httpx
+
+from typing import Literal
+from collections.abc import Sequence
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from eduflow.api.model_client import InvalidModelResponseError, usage_logger
+from eduflow.tools.course_tools import GetCourseScheduleArgs, SearchCourseNotesArgs
+from eduflow.api.schemas import TeachingAnswer, TokenUsage
+from eduflow.api.model_client import (
+    log_usage,
+    parse_teaching_answer,
+    request_model_turn,
+)
+from eduflow.tools.course_tools import get_course_schedule, search_course_notes
+
+MAX_TOOL_ROUNDS = 4
+
+COURSE_TOOLS = {
+    "search_course_notes": (
+        SearchCourseNotesArgs,
+        search_course_notes,
+        "Find fictional teaching notes by keyword.",
+    ),
+    "get_course_schedule": (
+        GetCourseScheduleArgs,
+        get_course_schedule,
+        "Look up a fictional course schedule by exact course code.",
+    ),
+}
+
+TOOL_DEFINITIONS = [
+    {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": schema.model_json_schema(),
+        },
+    }
+    for name, (schema, _, description) in COURSE_TOOLS.items()
+]
+
+class ProposedFunction(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    name: str = Field(min_length=1)
+    arguments: dict[str, object]
+    index: int | None = Field(default=None, ge=0)
+
+
+class ProposedToolCall(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    id: str | None = Field(default=None, min_length=1)
+    type: Literal["function"] = "function"
+    function: ProposedFunction
+
+def validate_tool_batch(
+    raw_calls: object,
+) -> list[tuple[ProposedToolCall, BaseModel]]:
+    error_message = "Model response has invalid tool calls"
+
+    if not isinstance(raw_calls, list) or not 1 <= len(raw_calls) <= 2:
+        raise InvalidModelResponseError(error_message)
+
+    validated: list[tuple[ProposedToolCall, BaseModel]] = []
+    seen_ids: set[str] = set()
+
+    for raw_call in raw_calls:
+        try:
+            call = ProposedToolCall.model_validate(raw_call)
+            argument_model, _, _ = COURSE_TOOLS[call.function.name]
+            arguments = argument_model.model_validate(call.function.arguments)
+        except (KeyError, ValidationError):
+            raise InvalidModelResponseError(error_message) from None
+
+        if call.id is not None:
+            if call.id in seen_ids:
+                raise InvalidModelResponseError(error_message)
+            seen_ids.add(call.id)
+
+        validated.append((call, arguments))
+
+    return validated
+
+def build_review_fallback(evidence: Sequence[str]) -> TeachingAnswer:
+    key_points = [item for item in evidence if item.strip()][:5]
+    if not key_points:
+        key_points = ["Not Found"]
+
+    return TeachingAnswer(
+        answer="\n".join(key_points),
+        key_points=key_points,
+        needs_teacher_review=True,
+    )
+
+def _sum_complete_counts(counts: Sequence[int | None]) -> int | None:
+    if not counts:
+        return None
+
+    total = 0
+    for count in counts:
+        if count is None:
+            return None
+        total += count
+    return total
+
+
+def aggregate_usage(turns: Sequence[TokenUsage]) -> TokenUsage:
+    return TokenUsage(
+        input_tokens=_sum_complete_counts([turn.input_tokens for turn in turns]),
+        output_tokens=_sum_complete_counts([turn.output_tokens for turn in turns]),
+    )
+
+def log_tool_execution(
+    *,
+    request_id: str,
+    round_number: int,
+    tool_name: str,
+    status: Literal["success", "failure"],
+    duration_ms: float,
+) -> None:
+    record = {
+        "request_id": request_id,
+        "round_number": round_number,
+        "tool_name": tool_name,
+        "status": status,
+        "duration_ms": duration_ms,
+    }
+    usage_logger.info("%s", json.dumps(record))
+
+class ToolExecutionError(Exception):
+    """An approved local tool failed during execution."""
+
+
+def execute_tool_call(
+    call: ProposedToolCall,
+    arguments: BaseModel,
+    *,
+    request_id: str,
+    round_number: int,
+) -> dict[str, object]:
+    tool_name = call.function.name
+    _, handler, _ = COURSE_TOOLS[tool_name]
+    started_at = monotonic()
+    status = "failure"
+
+    try:
+        result = handler(**arguments.model_dump())
+        status = "success"
+        return result
+    except Exception:
+        raise ToolExecutionError("Course tool failed") from None
+    finally:
+        log_tool_execution(
+            request_id=request_id,
+            round_number=round_number,
+            tool_name=tool_name,
+            status=status,
+            duration_ms=round((monotonic() - started_at) * 1000, 2),
+        )
+
+def evidence_from_result(result: dict[str, object]) -> list[str]:
+    matches = result.get("matches")
+    if isinstance(matches, list):
+        return [
+            f"{note['note_id']} — {note['title']}: {note['excerpt']}"
+            for note in matches
+        ]
+
+    schedule = result.get("schedule")
+    if isinstance(schedule, dict):
+        return [
+            f"{schedule['course_code']} meets {schedule['day']} "
+            f"at {schedule['time']} in {schedule['location']}."
+        ]
+
+    return []
+
+async def run_qa(message: str) -> tuple[TeachingAnswer, TokenUsage]:
+    """Return the generated text for one user message."""
+    base_url = os.environ.get("EDUFLOW_OLLAMA_URL", "http://127.0.0.1:11434")
+    model = os.environ["EDUFLOW_MODEL"]
+    timeout = float(os.environ.get("EDUFLOW_MODEL_TIMEOUT_SECONDS", "30"))
+
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "Use get_course_schedule for course schedule questions. "
+                "Use the returned schedule fields only. "
+                "When ready to give a final answer, "
+                "Return one JSON object with exactly three fields: "
+                "answer (nonblank teaching text), key_points (one to five "
+                "nonblank strings), and needs_teacher_review (a JSON boolean)."
+            ),
+        },
+        {"role": "user", "content": message},
+    ]
+
+    request_id = str(uuid4())
+    started_at = monotonic()
+    turn_usage: list[TokenUsage] = []
+    evidence: list[str] = []
+    status = "internal_error"
+
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            for round_number in range(1, MAX_TOOL_ROUNDS + 1):
+                turn_usage.append(TokenUsage(input_tokens=None, output_tokens=None))
+                payload, usage = await request_model_turn(
+                    client,
+                    base_url=base_url,
+                    model=model,
+                    messages=messages,
+                    tools=TOOL_DEFINITIONS,
+                )
+                turn_usage[-1] = usage
+
+                assistant_message = payload.get("message")
+                if not isinstance(assistant_message, dict):
+                    raise InvalidModelResponseError("Model response has an invalid format")
+
+                raw_calls = assistant_message.get("tool_calls", [])
+                if raw_calls == []:
+                    answer = parse_teaching_answer(assistant_message.get("content"))
+                    status = "success"
+                    return answer, aggregate_usage(turn_usage)
+
+                if assistant_message.get("role") != "assistant":
+                    raise InvalidModelResponseError("Model response has invalid tool calls")
+
+                batch = validate_tool_batch(raw_calls)
+                messages.append(assistant_message)
+
+                for call, arguments in batch:
+                    result = execute_tool_call(
+                        call,
+                        arguments,
+                        request_id=request_id,
+                        round_number=round_number,
+                    )
+                    evidence.extend(evidence_from_result(result))
+
+                    tool_message: dict[str, object] = {
+                        "role": "tool",
+                        "tool_name": call.function.name,
+                        "content": json.dumps(result),
+                    }
+                    if call.id is not None:
+                        tool_message["tool_call_id"] = call.id
+                    messages.append(tool_message)
+
+        answer = build_review_fallback(evidence)
+        status = "fallback_review"
+        return answer, aggregate_usage(turn_usage)
+
+    except httpx.TimeoutException:
+        status = "timeout"
+        raise
+    except httpx.HTTPStatusError:
+        status = "upstream_http_error"
+        raise
+    except httpx.RequestError:
+        status = "transport_error"
+        raise
+    except InvalidModelResponseError:
+        status = "invalid_output"
+        raise
+    except asyncio.CancelledError:
+        status = "cancelled"
+        raise
+    except ToolExecutionError:
+        status = "tool_error"
+        raise
+    finally:
+        log_usage(
+            request_id=request_id,
+            model=model,
+            duration_ms=round((monotonic() - started_at) * 1000, 2),
+            status=status,
+            usage=aggregate_usage(turn_usage),
+        )
