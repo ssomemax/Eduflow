@@ -1,0 +1,60 @@
+{
+  "corpus_version": "1",
+  "documents": [
+    {
+      "document_id": "assignment-guidelines",
+      "title": "Assignment Submission Guidelines",
+      "version": "1",
+      "source_path": "assignment-guidelines.md",
+      "approved_sections": {
+        "Purpose and requirements": "c91be21d7dbf98513de6eb779a6dccee5098fbcdb4e78a6abe0b759c3a8a2dc6",
+        "Upload and confirmation": "db459c50ae6c65d696bca6a7ea32349cdcb9bbdb48c066b5d9bfda5773c19a17",
+        "Late work": "4311b4199dc5a0331560bdf6bab08280079088090eef9629dd0566005ffce40b"
+      }
+    },
+    {
+      "document_id": "attendance-policy",
+      "title": "Attendance and Leave Policy",
+      "version": "1",
+      "source_path": "attendance-policy.md",
+      "approved_sections": {
+        "Absence allowance": "70a6a07483884d124187e6a6b4b2ca8f94a7013d1dbd6cf5f971faaed27773cf",
+        "Planned leave and emergencies": "64aa59f647497780215b255530a22010fbcc9a058121318009a262c9bc1f93eb",
+        "Make-up work": "92b8e685c92bece8ed6c76e85f3b864142b4c6ea74aa9cf8f5ec8918b3a29273"
+      }
+    },
+    {
+      "document_id": "course-assessment-rules",
+      "title": "EP0736 Course Assessment Rules",
+      "version": "1",
+      "source_path": "course-assessment-rules.md",
+      "approved_sections": {
+        "Component weights": "dc35cf53a7ff171023330504f9424b90c0008bb9ec1bf6d2bcf54f5b9c5ea340",
+        "Passing conditions": "b0829c7f9cba53d9894d3a3fe8ff6ed323f24a176ab347b3081bbae4bc7cc8b5",
+        "Worked calculation": "136a1f4eccce8ae7b26ae8337402aa6467511db3f072fff30f4bf502052dcbc7"
+      }
+    },
+    {
+      "document_id": "java-oop-notes",
+      "title": "Java OOP Notes for EP0736",
+      "version": "1",
+      "source_path": "java-oop-notes.md",
+      "approved_sections": {
+        "Classes and objects": "6f6d26bf4f6d5122ab54fd259ef4d1f757b602263e4a17882a1f4f949ded662b",
+        "Constructors and instance methods": "c380ddfc906602326eb2df022be4304152f266e6c87034aa5e3987c23fcfea8d",
+        "Encapsulation and inheritance": "ce3aeb72ac812fc1470f7c6bec7d41e27a0c5fc8fd4c2ae35b699427f11833b4"
+      }
+    },
+    {
+      "document_id": "refund-policy",
+      "title": "Course Refund Policy",
+      "version": "1",
+      "source_path": "refund-policy.md",
+      "approved_sections": {
+        "Learner withdrawal before class": "542236eb9a05b2f8f0be63223a36acbbca182f3046c5b511db7d7ac7f888ba54",
+        "Cancellation by the lab": "d78e9b8103c2f59219f63288cb02dabc48c11fce97718c1de34633f885065895",
+        "Request and payment": "0efc783fca36ba96cb3ac1108f5bd73226f7187151e3ebb242b2917b9782df6f"
+      }
+    }
+  ]
+}

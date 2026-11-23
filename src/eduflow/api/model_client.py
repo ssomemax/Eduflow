@@ -75,12 +75,15 @@ async def request_model_turn(
     model: str,
     messages: list[dict[str, object]],
     tools: list[dict[str, object]] | None = None,
+    think: bool | None = None,
 ) -> tuple[dict[str, object], TokenUsage]:
     payload: dict[str, object] = {
         "model": model,
         "messages": messages,
         "stream": False,
     }
+    if think is not None:
+        payload["think"] = think
     if tools is None:
         payload["format"] = TeachingAnswer.model_json_schema()
     else:
