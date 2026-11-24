@@ -77,3 +77,26 @@ unanswerable questions. All 10 cited reference IDs matched the labeled,
 retrieved passages. The separate EP0736 schedule request called
 `get_course_schedule` and returned the stored time and room. Prompt wording
 was refined on this smoke split, so these outcomes are development evidence.
+
+## D5 targeted repair verification
+
+Explicit course timetable requests bypass document retrieval and use the existing
+tool loop and strict TeachingAnswer parser. Mixed timetable and policy requests
+return a clarification asking for separate questions. Course codes alone do not
+select the timetable path.
+
+Run the frozen evaluations and live matrix from the repository root with local
+Ollama running and the pinned English embedder already cached.
+
+```powershell
+.\.venv\Scripts\python.exe -u -B evals/d5_repair.py --output (Join-Path $env:TEMP 'eduflow-d5-repair-final.json')
+```
+
+The runner uses qwen3.5:9b, think=false, temperature=0, seed=42 and a 45-second
+timeout. It reports raw retrieval, the historical development-calibrated cosine
+cutoff, approved source selections and API outcomes separately. HTTP 502 counts
+as invalid output and never counts as a correct abstention. The fresh cases in
+d5_repair_validation_cases.json were frozen before execution. Each API request
+uses the existing bounded loop and actual provider usage. Application calls have
+no automatic retries or JSON repair. The global cosine cutoff remains a recorded
+historical baseline; the online path uses source selection on the raw top three.

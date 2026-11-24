@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "corpus_version": "1",
+  "baseline": "05a6d77",
+  "purpose": "Frozen D5 repair validation. Gold IDs recorded before running the repair.",
+  "cases": [
+    {
+      "id": "A01",
+      "query": "I withdrew after sitting through the first lesson. Does the voluntary withdrawal rule still give me anything back?",
+      "gold_chunk_ids": [
+        "refund-policy@1/p001"
+      ]
+    },
+    {
+      "id": "A02",
+      "query": "The training provider called off the entire course before anyone attended. Do learners get all their tuition back?",
+      "gold_chunk_ids": [
+        "refund-policy@1/p002"
+      ]
+    },
+    {
+      "id": "A03",
+      "query": "What identifying detail goes on the portal form when I withdraw?",
+      "gold_chunk_ids": [
+        "refund-policy@1/p003"
+      ]
+    },
+    {
+      "id": "A04",
+      "query": "What happens to my session attendance points when I have a second unexcused absence?",
+      "gold_chunk_ids": [
+        "attendance-policy@1/p001"
+      ]
+    },
+    {
+      "id": "A05",
+      "query": "I missed a session with permission. How many calendar days do I have to hand in the reflection?",
+      "gold_chunk_ids": [
+        "attendance-policy@1/p003"
+      ]
+    },
+    {
+      "id": "A06",
+      "query": "If I make a choice that affects the result of my coursework, what do the submission guidelines say I should explain?",
+      "gold_chunk_ids": [
+        "assignment-guidelines@1/p001"
+      ]
+    },
+    {
+      "id": "A07",
+      "query": "An extension was approved. Which deadline now applies to my work?",
+      "gold_chunk_ids": [
+        "assignment-guidelines@1/p003"
+      ]
+    },
+    {
+      "id": "A08",
+      "query": "Which has more weight in EP0736, the programming project or the practical assessment?",
+      "gold_chunk_ids": [
+        "course-assessment-rules@1/p001"
+      ]
+    },
+    {
+      "id": "A09",
+      "query": "Are the course and practical passing thresholds checked before rounding the displayed grade?",
+      "gold_chunk_ids": [
+        "course-assessment-rules@1/p002"
+      ]
+    },
+    {
+      "id": "A10",
+      "query": "Can I create two objects of the same class that start out with different labels?",
+      "gold_chunk_ids": [
+        "java-oop-notes@1/p001"
+      ]
+    },
+    {
+      "id": "N01",
+      "query": "Is there a fee for processing a tuition refund?",
+      "gold_chunk_ids": []
+    },
+    {
+      "id": "N02",
+      "query": "Will I need a signed guardian letter to request planned leave?",
+      "gold_chunk_ids": []
+    },
+    {
+      "id": "N03",
+      "query": "Can the portal accept a password-protected PDF report?",
+      "gold_chunk_ids": []
+    },
+    {
+      "id": "N04",
+      "query": "Can I use a calculator during the practical assessment?",
+      "gold_chunk_ids": []
+    },
+    {
+      "id": "N05",
+      "query": "Is there a limit on how many items one learner may borrow at once?",
+      "gold_chunk_ids": []
+    }
+  ]
+}

@@ -775,23 +775,95 @@ async def test_chat_keeps_invalid_model_output_a_502_without_evidence(
     assert response.status_code == 502
 
 
-async def test_chat_can_answer_schedule_with_empty_retrieval(client, upstream, retrieved_policy):
-    retrieved_policy.return_value = []
-    tool_call = {"function": {
-        "name": "get_course_schedule", "arguments": {"course_code": "EP0736"},
-    }}
+@pytest.mark.parametrize(
+    "question",
+    ["When is EP0736?", "When does EP0736 meet?", "Which room is EP0736 held in?"],
+)
+async def test_chat_can_answer_schedule_with_retrieval_configured(
+    client, upstream, retrieved_policy, caplog, question
+):
+    answer = {
+        "answer": "EP0736 meets Monday at 15:00 in T12A406.",
+        "key_points": ["Monday", "15:00", "T12A406"],
+        "needs_teacher_review": False,
+    }
     upstream.side_effect = [
-        httpx.Response(200, json={"message": {
-            "role": "assistant", "tool_calls": [tool_call],
-        }}),
-        httpx.Response(200, json={"message": {"content": '{"source_id":"NONE"}'}}),
+        _schedule_tool_reply("EP0736"),
+        _schedule_final_reply(json.dumps(answer)),
     ]
-    response = await client.post("/chat", json={"message": "When is EP0736?"})
+
+    usage_logger.addHandler(caplog.handler)
+    try:
+        response = await client.post("/chat", json={"message": question})
+    finally:
+        usage_logger.removeHandler(caplog.handler)
+
     assert response.status_code == 200
-    result = response.json()["result"]
-    assert "EP0736" in result["answer"]
-    assert result["needs_teacher_review"] is False
-    retrieved_policy.assert_called_once_with("When is EP0736?")
+    assert response.json()["result"] == answer
+    assert response.json()["usage"] == {"input_tokens": 19, "output_tokens": 7}
+    retrieved_policy.assert_not_called()
+    assert upstream.call_count == 2
+    requests = [json.loads(call.args[0].content) for call in upstream.call_args_list]
+    assert all(payload["messages"][1]["content"] == question for payload in requests)
+    tool_response = requests[1]["messages"][-1]
+    assert tool_response["role"] == "tool"
+    assert json.loads(tool_response["content"])["status"] == "found"
+    records = [
+        json.loads(record.getMessage())
+        for record in caplog.records
+        if record.name == usage_logger.name
+    ]
+    assert len(records) == 2
+    assert records[0]["tool_name"] == "get_course_schedule"
+    assert records[0]["round_number"] == 1
+    assert records[0]["status"] == records[1]["status"] == "success"
+    assert records[0]["request_id"] == records[1]["request_id"]
+    assert (records[1]["input_tokens"], records[1]["output_tokens"]) == (19, 7)
+
+
+def _schedule_tool_reply(course_code):
+    return httpx.Response(200, json={
+        "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [{"function": {
+                "name": "get_course_schedule", "arguments": {"course_code": course_code},
+            }}],
+        },
+        "prompt_eval_count": 8, "eval_count": 3,
+    })
+
+
+def _schedule_final_reply(content):
+    return httpx.Response(200, json={
+        "message": {"role": "assistant", "content": content},
+        "prompt_eval_count": 11, "eval_count": 4,
+    })
+
+
+async def test_unknown_course_schedule_is_not_fabricated(client, upstream, retrieved_policy):
+    answer = {"answer": "Not Found", "key_points": ["Not Found"], "needs_teacher_review": True}
+    upstream.side_effect = [_schedule_tool_reply("ZZ9999"), _schedule_final_reply(json.dumps(answer))]
+
+    response = await client.post("/chat", json={"message": "When does ZZ9999 meet?"})
+
+    assert response.status_code == 200
+    assert response.json()["result"] == answer
+    retrieved_policy.assert_not_called()
+    followup = json.loads(upstream.call_args.args[0].content)
+    assert json.loads(followup["messages"][-1]["content"])["status"] == "not_found"
+
+
+async def test_schedule_does_not_repair_malformed_final_json(client, upstream, retrieved_policy):
+    upstream.side_effect = [
+        _schedule_tool_reply("EP0736"), _schedule_final_reply("Extra text " + json.dumps(MOCK_RESULT)),
+    ]
+    response = await client.post("/chat", json={"message": "When does EP0736 meet?"})
+
+    assert response.status_code == 502
+    assert response.json() == {"detail": "Model request failed"}
+    retrieved_policy.assert_not_called()
+    assert upstream.call_count == 2
 
 
 async def test_chat_distinguishes_retrieval_failure_from_no_evidence(
@@ -886,3 +958,60 @@ async def test_lifespan_wires_configured_document_index(monkeypatch, tmp_path):
         min_similarity=-1.0,
     )
     assert not hasattr(app.state, "document_retriever")
+
+
+async def test_policy_with_course_code_reaches_source_selection(
+    client, upstream, retrieved_policy
+):
+    from dataclasses import replace
+
+    approved, injected = retrieved_policy.return_value
+    # A low score remains eligible if the passage directly supports the question.
+    retrieved_policy.return_value = [injected, replace(approved, similarity_score=0.40)]
+    upstream.side_effect = [_schedule_final_reply(json.dumps({"source_id": approved.chunk_id}))]
+    question = "For EP0736, when is a tuition refund available if I withdraw?"
+
+    response = await client.post("/chat", json={"message": question})
+
+    assert response.status_code == 200
+    assert f"[source:{approved.chunk_id}]" in response.json()["result"]["answer"]
+    retrieved_policy.assert_called_once_with(question)
+    outbound = json.loads(upstream.call_args.args[0].content)
+    sent = json.loads(outbound["messages"][1]["content"])
+    assert sent["question"] == question
+    assert approved.chunk_id in {passage["chunk_id"] for passage in sent["retrieved_passages"]}
+
+
+async def test_mixed_schedule_policy_request_cannot_return_refund_alone(
+    client, upstream, retrieved_policy
+):
+    approved = retrieved_policy.return_value[0]
+    upstream.side_effect = [
+        _schedule_tool_reply("EP0736"),
+        _schedule_final_reply(json.dumps({"source_id": approved.chunk_id})),
+    ]
+    question = "When does EP0736 meet, and what is the refund policy if I withdraw?"
+
+    response = await client.post("/chat", json={"message": question})
+
+    assert response.status_code == 200
+    result = response.json()["result"]
+    rendered = " ".join([result["answer"], *result["key_points"]]).lower()
+    if result["needs_teacher_review"]:
+        assert "schedul" in rendered and "refund" in rendered
+        assert "separat" in rendered or "split" in rendered
+    else:
+        assert "monday" in rendered and "15:00" in rendered and "t12a406" in rendered
+        assert f"[source:{approved.chunk_id}]" in rendered
+
+
+async def test_unapproved_passages_alone_leave_no_evidence(client, upstream, retrieved_policy):
+    retrieved_policy.return_value = [retrieved_policy.return_value[1]]
+    upstream.side_effect = [_schedule_final_reply('{"source_id":"NONE"}')]
+    response = await client.post("/chat", json={"message": "What refund can I claim?"})
+
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert result["needs_teacher_review"] is True
+    assert "not found" in result["answer"].lower()
+    assert "[source:" not in " ".join([result["answer"], *result["key_points"]])
