@@ -55,6 +55,7 @@ def log_usage(
     duration_ms: float,
     status: str,
     usage: TokenUsage,
+    execution: dict[str, object] | None = None,
 ) -> None:
     record = {
         "request_id": request_id,
@@ -66,6 +67,8 @@ def log_usage(
         "estimated_cost": None,
         "currency": None,
     }
+    if execution is not None:
+        record.update(execution)
     usage_logger.info("%s", json.dumps(record))
 
 async def request_model_turn(

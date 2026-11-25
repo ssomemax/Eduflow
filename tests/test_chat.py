@@ -354,6 +354,10 @@ async def test_usage_log_contains_only_safe_metadata(
     event = json.loads(records[0].getMessage())
     assert event.pop("request_id")
     assert event.pop("duration_ms") >= 0
+    assert event.pop("turn_number") == 1
+    assert event.pop("model_call_count") == 1
+    assert event.pop("tool_execution_count") == 0
+    assert event.pop("termination_reason") == "FINAL_ANSWER"
     assert event == {
         "model": MODEL_NAME,
         "status": "success",
@@ -436,7 +440,7 @@ async def test_chat_stops_after_four_tool_rounds(client, upstream, monkeypatch, 
     for round_number in range(1, 5):
         calls = []
         for call_number in range(1, 3):
-            code = "SCI101" if (round_number, call_number) == (4, 2) else "UNKNOWN"
+            code = "SCI101" if (round_number, call_number) == (4, 2) else f"UNKNOWN-{round_number}-{call_number}"
             calls.append({
                 "id": f"call-{round_number}-{call_number}",
                 "function": {

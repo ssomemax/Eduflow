@@ -120,6 +120,24 @@ def validate_tool_batch(
 
     return validated
 
+
+def canonical_tool_signature(call: ProposedToolCall, arguments: BaseModel) -> str:
+    normalized = {key: value.casefold() if isinstance(value, str) else value
+                  for key, value in arguments.model_dump().items()}
+    return json.dumps([call.function.name, normalized], sort_keys=True, ensure_ascii=True)
+
+
+def termination_fallback(evidence: Sequence[str], reason: str) -> TeachingAnswer:
+    result = build_review_fallback(evidence)
+    explanation = (
+        "Stopped because the model repeated a tool call. Teacher review is required."
+        if reason == "REPEATED_TOOL_CALL"
+        else "Stopped at the model turn limit. Teacher review is required."
+    )
+    result.answer = explanation + "\n" + result.answer
+    return result
+
+
 def build_review_fallback(evidence: Sequence[str]) -> TeachingAnswer:
     key_points = [item for item in evidence if item.strip()][:5]
     if not key_points:
@@ -252,9 +270,11 @@ def _grounded_answer(
 
 
 async def run_qa(
-    message: str, *, retrieve: DocumentRetriever | None = None
+    message: str, *, retrieve: DocumentRetriever | None = None, max_turns: int = MAX_TOOL_ROUNDS
 ) -> tuple[TeachingAnswer, TokenUsage]:
     """Answer a question, using request-specific document evidence when configured."""
+    if type(max_turns) is not int or not 1 <= max_turns <= MAX_TOOL_ROUNDS:
+        raise ValueError("max_turns must be an integer from 1 to 4")
     base_url = os.environ.get("EDUFLOW_OLLAMA_URL", "http://127.0.0.1:11434")
     model = os.environ["EDUFLOW_MODEL"]
     timeout = float(os.environ.get("EDUFLOW_MODEL_TIMEOUT_SECONDS", "30"))
@@ -282,6 +302,10 @@ async def run_qa(
     schedule_lookup_completed = False
     passages: Sequence[RetrievalHit] = ()
     status = "internal_error"
+    termination_reason = None
+    turn_count = 0
+    tool_execution_count = 0
+    previous_tool_signatures: set[str] = set()
     intent = classify_qa_intent(message)
     use_documents = retrieve is not None and intent == "document"
 
@@ -318,7 +342,9 @@ async def run_qa(
                 ],
             }, ensure_ascii=False)
         async with httpx.AsyncClient(timeout=timeout) as client:
-            for round_number in range(1, MAX_TOOL_ROUNDS + 1):
+            turn_limit = MAX_TOOL_ROUNDS if use_documents else max_turns
+            for round_number in range(1, turn_limit + 1):
+                turn_count += 1
                 turn_usage.append(TokenUsage(input_tokens=None, output_tokens=None))
                 payload, usage = await request_model_turn(
                     client,
@@ -347,15 +373,25 @@ async def run_qa(
                             answer, status = build_review_fallback([]), "insufficient_evidence"
                     else:
                         answer, status = _grounded_answer(content, passages, schedule_evidence)
+                    termination_reason = "FINAL_ANSWER"
                     return answer, aggregate_usage(turn_usage)
 
                 if assistant_message.get("role") != "assistant":
                     raise InvalidModelResponseError("Model response has invalid tool calls")
 
                 batch = validate_tool_batch(raw_calls)
+                signatures = {
+                    canonical_tool_signature(call, arguments) for call, arguments in batch
+                }
+                if not use_documents and signatures & previous_tool_signatures:
+                    termination_reason = "REPEATED_TOOL_CALL"
+                    status = "fallback_review"
+                    return termination_fallback(evidence, termination_reason), aggregate_usage(turn_usage)
+                previous_tool_signatures = signatures
                 messages.append(assistant_message)
 
                 for call, arguments in batch:
+                    tool_execution_count += 1
                     result = execute_tool_call(
                         call,
                         arguments,
@@ -377,7 +413,11 @@ async def run_qa(
                         tool_message["tool_call_id"] = call.id
                     messages.append(tool_message)
 
-        answer = build_review_fallback(evidence if not use_documents else schedule_evidence)
+        termination_reason = "MAX_TURNS_REACHED"
+        answer = (
+            build_review_fallback(schedule_evidence) if use_documents
+            else termination_fallback(evidence, termination_reason)
+        )
         status = "fallback_review"
         return answer, aggregate_usage(turn_usage)
 
@@ -391,6 +431,7 @@ async def run_qa(
         status = "transport_error"
         raise
     except InvalidModelResponseError:
+        termination_reason = "INVALID_OUTPUT"
         status = "invalid_output"
         raise
     except RetrievalError:
@@ -409,4 +450,10 @@ async def run_qa(
             duration_ms=round((monotonic() - started_at) * 1000, 2),
             status=status,
             usage=aggregate_usage(turn_usage),
+            execution={
+                "turn_number": turn_count,
+                "model_call_count": turn_count,
+                "tool_execution_count": tool_execution_count,
+                "termination_reason": termination_reason,
+            },
         )
