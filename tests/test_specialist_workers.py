@@ -1,0 +1,453 @@
+"""D7 contracts, specialist budgets, and durable execution records."""
+import asyncio
+import json
+import sqlite3
+import subprocess
+import sys
+from unittest.mock import Mock
+
+import httpx
+import pytest
+
+from eduflow.storage import sqlite_store as store
+from eduflow.workers import specialist_runtime as runtime
+from eduflow.workers.grading import run_grading, validate_grading_draft
+from eduflow.workers.lesson_preparation import run_lesson
+from eduflow.workers.specialist_schemas import (
+    GradingDraft, GradingRequest, LessonRequest, RuleViolation,
+)
+
+@pytest.fixture
+def grading_request():
+    return GradingRequest.model_validate({
+        "student_id": "fictional-learner-1", "course_id": "fictional-oop",
+        "assignment_id": "fictional-assignment-1", "submission_id": "submission-1",
+        "submission_revision": 1, "submission_evidence": {
+            "line-1": "class Counter { private int value; }",
+            "line-2": "void increment() { value++; }",
+        },
+        "rubric": {"rubric_id": "rubric-1", "version": "1",
+                   "course_id": "fictional-oop", "assignment_id": "fictional-assignment-1",
+                   "criteria": [
+                       {"criterion_id": "correctness", "description": "Functional correctness", "maximum": 40.0},
+                       {"criterion_id": "design", "description": "OOP design", "maximum": 25.0},
+                       {"criterion_id": "errors", "description": "Error handling", "maximum": 20.0},
+                       {"criterion_id": "readability", "description": "Readability", "maximum": 15.0},
+                   ]},
+    })
+
+
+@pytest.fixture
+def lesson_request():
+    return LessonRequest.model_validate({
+        "course_id": "fictional-oop", "objectives": ["Explain encapsulation"],
+        "audience": "Fictional beginning programmers", "learning_level": "beginner",
+        "duration_minutes": 30,
+        "context_version": "1", "context": {"note-1": "Encapsulation hides state behind methods."},
+    })
+
+
+def draft():
+    return {
+        "submission_id": "submission-1", "submission_revision": 1,
+        "rubric_id": "rubric-1", "rubric_version": "1",
+        "rubric_assessments": [
+            {"criterion_id": key, "score": score, "evidence_refs": ["line-1"], "explanation": "Synthetic observation"}
+            for key, score in (("correctness", 30.0), ("design", 20.0), ("errors", 10.0), ("readability", 12.0))
+        ],
+        "feedback_draft": "Add explicit error handling.", "uncertainty": [],
+        "needs_teacher_review": True,
+    }
+
+
+def evaluation(passed=True):
+    return {"passed": passed, "issues": [] if passed else ["Missing justification"],
+            "evidence_refs": ["line-1"], "suggested_corrections": [] if passed else ["Explain criterion evidence"],
+            "reflection_summary": "The draft needs evidence review."}
+
+
+def step(step_id="s1", dependencies=()):
+    return {"step_id": step_id, "description": f"Teach {step_id}", "expected_output": "A concise exercise",
+            "dependencies": list(dependencies)}
+
+
+def plan(revision=1, steps=None):
+    return {"plan_id": "plan-1", "revision": revision,
+            "steps": steps if steps is not None else [step()]}
+
+
+def step_result(step_id="s1", revision=1, status="succeeded"):
+    return {"step_id": step_id, "plan_revision": revision, "status": status,
+            "content": "An encapsulation exercise with private state.",
+            "evidence_refs": ["note-1"], "issues": [] if status=="succeeded" else ["Needs prerequisite"]}
+
+
+@pytest.fixture
+def model(monkeypatch):
+    monkeypatch.setenv("EDUFLOW_MODEL", "fixture-model")
+    sender = Mock()
+    async def invoke(client, **kwargs):
+        value = sender(kwargs)
+        if isinstance(value, BaseException):
+            raise value
+        return {"message": {"role": "assistant", "content": json.dumps(value)}}, runtime.TokenUsage(input_tokens=10, output_tokens=3)
+    monkeypatch.setattr(runtime, "request_model_turn", invoke)
+    return sender
+
+
+def events(db, run_id):
+    return store.get_worker_run(db, run_id)["events"]
+
+
+@pytest.mark.asyncio
+async def test_grading_valid_proposal_and_computed_total(tmp_path, model, grading_request):
+    model.side_effect = [draft(), evaluation()]
+    db=tmp_path/"worker.db"
+    outcome=await run_grading(grading_request, db_path=db)
+    assert outcome.status=="proposed"
+    assert outcome.result.proposed_score==72
+    assert outcome.result.maximum_score==100
+    assert outcome.result.needs_teacher_review
+    assert model.call_count==2
+    run=store.get_worker_run(db, outcome.run_id)
+    assert run["status"]=="SUCCEEDED"
+    assert [e["kind"] for e in run["events"] if e["kind"] in ("GRADING_DRAFT","EVALUATION")] == ["GRADING_DRAFT","EVALUATION"]
+    with sqlite3.connect(db) as connection:
+        assert connection.execute("SELECT count(*) FROM student_facts").fetchone()[0]==0
+    assert outcome.usage.input_tokens==20
+
+
+@pytest.mark.parametrize("mutation", ["missing","duplicate","unknown","range","evidence","identity"])
+def test_rule_checks_cannot_be_overridden(grading_request, mutation):
+    value=draft()
+    if mutation=="missing": value["rubric_assessments"].pop()
+    elif mutation=="duplicate": value["rubric_assessments"][1]["criterion_id"]="correctness"
+    elif mutation=="unknown": value["rubric_assessments"][0]["criterion_id"]="other"
+    elif mutation=="range": value["rubric_assessments"][0]["score"]=41.0
+    elif mutation=="evidence": value["rubric_assessments"][0]["evidence_refs"]=["other-submission"]
+    else: value["submission_revision"]=2
+    with pytest.raises(RuleViolation):
+        validate_grading_draft(GradingDraft.model_validate(value), grading_request)
+
+
+@pytest.mark.asyncio
+async def test_grading_reflection_revision_and_exhaustion(tmp_path, model, grading_request):
+    model.side_effect=[draft(),evaluation(False),draft(),evaluation()]
+    result=await run_grading(grading_request,db_path=tmp_path/"revision.db")
+    assert result.termination_reason=="EVALUATION_PASSED" and model.call_count==4
+    assert any(e["kind"]=="REFLECTION" for e in events(tmp_path/"revision.db",result.run_id))
+    correction=json.loads(model.call_args_list[2].args[0]["messages"][1]["content"])
+    assert correction["corrections"]
+    model.reset_mock()
+    model.side_effect=[draft(),evaluation(False)]*3
+    result=await run_grading(grading_request,db_path=tmp_path/"exhausted.db")
+    assert result.status=="review_required" and result.result.proposed_score==72
+    assert result.termination_reason=="MAX_ATTEMPTS_REACHED" and model.call_count==6
+
+
+@pytest.mark.asyncio
+async def test_invalid_scores_skip_evaluator_and_never_fabricate_total(tmp_path, model, grading_request):
+    bad=draft()
+    bad["rubric_assessments"][0]["score"]=1000.0
+    model.side_effect=[bad]*3
+    outcome=await run_grading(grading_request,db_path=tmp_path/"rules.db")
+    assert model.call_count==3
+    assert outcome.status=="incomplete" and outcome.result is None
+
+
+@pytest.mark.asyncio
+async def test_evaluator_contradiction_requires_review(tmp_path, model, grading_request):
+    contradicted=evaluation()
+    contradicted["issues"]=["Incorrect evidence"]
+    model.side_effect=[draft(),contradicted]*3
+    result=await run_grading(grading_request,db_path=tmp_path/"contradiction.db")
+    assert result.status=="review_required" and result.result.needs_teacher_review
+
+
+@pytest.mark.asyncio
+async def test_malformed_evaluator_is_explicit_failure(tmp_path, model, grading_request):
+    from eduflow.api.model_client import InvalidModelResponseError
+    model.side_effect=[draft(),{"passed":"true"}]
+    db=tmp_path/"invalid.db"
+    with pytest.raises(InvalidModelResponseError):
+        await run_grading(grading_request,db_path=db,run_id="invalid-eval")
+    run=store.get_worker_run(db,"invalid-eval")
+    assert run["status"]=="FAILED" and run["termination_reason"]=="INVALID_MODEL_OUTPUT"
+    assert any(e["kind"]=="GRADING_DRAFT" for e in run["events"])
+
+
+@pytest.mark.asyncio
+async def test_lesson_plan_persisted_and_steps_ordered(tmp_path, model, lesson_request):
+    db=tmp_path/"lesson.db"
+    sequence=[plan(steps=[step("s1"),step("s2",["s1"])]),step_result(),step_result("s2")]
+    def respond(kwargs):
+        if model.call_count>1:
+            run=store.get_worker_run(db,"lesson-1")
+            assert run["plans"]
+            assert run["events"][-1]["kind"]=="MODEL_CALL_STARTED"
+        return sequence.pop(0)
+    model.side_effect=respond
+    result=await run_lesson(lesson_request,db_path=db,run_id="lesson-1")
+    assert result.complete and [s.step_id for s in result.completed_steps]==["s1","s2"]
+    assert model.call_count==3
+    data=json.loads(model.call_args_list[2].args[0]["messages"][1]["content"])
+    assert data["completed_results"][0]["step_id"]=="s1"
+
+
+@pytest.mark.asyncio
+async def test_replan_preserves_compatible_success_and_global_counter(tmp_path, model, lesson_request):
+    original=plan(steps=[step("s1"),step("s2",["s1"])])
+    revised=plan(2,[step("s1"),step("s3",["s1"])])
+    model.side_effect=[original,step_result(),step_result("s2",status="recoverable_failure"),
+                       revised,step_result("s3",revision=2)]
+    db=tmp_path/"replan.db"
+    outcome=await run_lesson(lesson_request,db_path=db)
+    assert outcome.complete and model.call_count==5
+    assert [s.step_id for s in outcome.completed_steps]==["s1","s3"]
+    assert outcome.step_attempts==3 and outcome.replans==1
+    assert len(store.get_worker_run(db,outcome.run_id)["plans"])==2
+
+
+@pytest.mark.asyncio
+async def test_replan_budget_and_incomplete_result(tmp_path, model, lesson_request):
+    model.side_effect=[plan(),step_result(status="recoverable_failure"),
+                       plan(2),step_result(revision=2,status="recoverable_failure")]
+    result=await run_lesson(lesson_request,db_path=tmp_path/"budget.db")
+    assert not result.complete and result.needs_teacher_review
+    assert result.termination_reason=="MAX_REPLANS_REACHED" and model.call_count==4
+
+
+@pytest.mark.asyncio
+async def test_step_budget_does_not_reset_during_replan(tmp_path, model, lesson_request):
+    model.side_effect=[plan(),step_result(status="recoverable_failure")]
+    result=await run_lesson(lesson_request,db_path=tmp_path/"step-budget.db",max_step_attempts=1)
+    assert model.call_count==2 and result.step_attempts==1 and not result.complete
+
+
+@pytest.mark.parametrize("steps", [
+    [step("same"),step("same")], [step("s1",["future"]),step("future")],
+    [step(str(n)) for n in range(5)],
+])
+@pytest.mark.asyncio
+async def test_invalid_plan_stops_before_step(tmp_path, model, lesson_request, steps):
+    from eduflow.api.model_client import InvalidModelResponseError
+    model.side_effect=[plan(steps=steps)]
+    with pytest.raises(InvalidModelResponseError):
+        await run_lesson(lesson_request,db_path=tmp_path/"bad-plan.db")
+    assert model.call_count==1
+
+
+@pytest.mark.parametrize("error", [httpx.ReadTimeout("fixture"),httpx.ConnectError("fixture"),asyncio.CancelledError()])
+@pytest.mark.asyncio
+async def test_step_failure_is_recorded_and_propagates(tmp_path, model, lesson_request, error):
+    model.side_effect=[plan(),error]
+    db=tmp_path/"failure.db"
+    with pytest.raises(type(error)):
+        await run_lesson(lesson_request,db_path=db,run_id="failed")
+    assert store.get_worker_run(db,"failed")["status"] in ("FAILED","TIMED_OUT","CANCELLED")
+    assert model.call_count==2
+
+
+@pytest.mark.asyncio
+async def test_persistence_failure_stops_before_model(tmp_path, model, grading_request, monkeypatch):
+    def fail(*args,**kwargs):
+        raise store.WorkerPersistenceError("Ledger unavailable")
+    monkeypatch.setattr(store,"start_worker_run",fail)
+    with pytest.raises(store.WorkerPersistenceError):
+        await run_grading(grading_request,db_path=tmp_path/"failure.db")
+    model.assert_not_called()
+
+
+def test_ledger_restart_order_and_isolation(tmp_path):
+    db=tmp_path/"restart.db"
+    store.initialize_database(db)
+    store.start_worker_run(db,"run-1","ASSIGNMENT_GRADING",{"version":"1"})
+    store.start_worker_run(db,"run-2","LESSON_PREPARATION",{"version":"1"})
+    store.record_worker_event(db,"run-1","EVALUATION",{"passed":False})
+    store.record_worker_event(db,"run-1","REFLECTION",{"summary":"Recheck evidence"})
+    reader="import json,sys; from eduflow.storage.sqlite_store import get_worker_run; print(json.dumps(get_worker_run(sys.argv[1],'run-1')))"
+    value=subprocess.run([sys.executable,"-B","-c",reader,str(db)],capture_output=True,text=True,check=True,timeout=10)
+    events=json.loads(value.stdout)["events"]
+    assert [e["event_number"] for e in events]==[1,2]
+    assert store.get_worker_run(db,"run-2")["events"]==[]
+
+
+@pytest.mark.asyncio
+async def test_replan_discards_changed_completed_work(tmp_path, model, lesson_request):
+    old=plan(steps=[step("s1"),step("s2",["s1"])])
+    changed=step("s1")
+    changed["expected_output"]="An alternative exercise"
+    model.side_effect=[old,step_result(),step_result("s2",status="recoverable_failure"),
+                       plan(2,[changed]),step_result(revision=2)]
+    result=await run_lesson(lesson_request,db_path=tmp_path/"changed.db")
+    assert result.complete and result.step_attempts==3
+    assert result.completed_steps[0].plan_revision==2
+    assert model.call_count==5
+
+
+@pytest.mark.asyncio
+async def test_maximum_lesson_budgets_are_global(tmp_path, model, lesson_request):
+    first=plan(steps=[step(f"old-{n}") for n in range(4)])
+    revised=plan(2,[step(f"new-{n}") for n in range(4)])
+    model.side_effect=[
+        first,step_result("old-0"),step_result("old-1"),
+        step_result("old-2",status="recoverable_failure"),revised,
+        step_result("new-0",2),step_result("new-1",2),step_result("new-2",2),
+    ]
+    result=await run_lesson(lesson_request,db_path=tmp_path/"max.db")
+    assert not result.complete and result.step_attempts==6 and result.replans==1
+    assert model.call_count==8 and len(result.completed_steps)==3
+    assert result.termination_reason=="MAX_STEP_ATTEMPTS_REACHED"
+
+
+@pytest.mark.asyncio
+async def test_lesson_protocol_failure_stops_without_replan(tmp_path, model, lesson_request):
+    from eduflow.api.model_client import InvalidModelResponseError
+    model.side_effect=[plan(),{"step_id":"s1"}]
+    db=tmp_path/"step-invalid.db"
+    with pytest.raises(InvalidModelResponseError):
+        await run_lesson(lesson_request,db_path=db,run_id="step-invalid")
+    assert model.call_count==2
+    assert len(store.get_worker_run(db,"step-invalid")["plans"])==1
+
+
+@pytest.mark.asyncio
+async def test_ledger_failure_after_model_blocks_success(tmp_path, model, grading_request, monkeypatch):
+    original=store.record_worker_event
+    def fail_on_evaluation(db,run,kind,payload):
+        if kind=="EVALUATION":
+            raise store.WorkerPersistenceError("Injected ledger fault")
+        return original(db,run,kind,payload)
+    monkeypatch.setattr(store,"record_worker_event",fail_on_evaluation)
+    model.side_effect=[draft(),evaluation()]
+    db=tmp_path/"mid-failure.db"
+    with pytest.raises(store.WorkerPersistenceError):
+        await run_grading(grading_request,db_path=db,run_id="interrupted")
+    run=store.get_worker_run(db,"interrupted")
+    assert run["status"]!="SUCCEEDED"
+    assert model.call_count==2
+
+
+def test_ledger_failed_plan_write_is_atomic(tmp_path):
+    db=tmp_path/"atomic.db"
+    store.initialize_database(db)
+    store.start_worker_run(db,"run","LESSON_PREPARATION",{})
+    store.save_worker_plan(db,"run",1,plan())
+    with pytest.raises(store.WorkerPersistenceError):
+        store.save_worker_plan(db,"run",1,plan())
+    run=store.get_worker_run(db,"run")
+    assert len(run["plans"])==1
+    assert [e["kind"] for e in run["events"]]==["PLAN_SAVED"]
+
+
+def test_ledger_connections_close_on_success_and_error(tmp_path, monkeypatch):
+    connect=sqlite3.connect
+    connections=[]
+    def tracked(path):
+        connection=connect(path)
+        connections.append(connection)
+        return connection
+    monkeypatch.setattr(sqlite3,"connect",tracked)
+    db=tmp_path/"connections.db"
+    store.initialize_database(db)
+    store.start_worker_run(db,"run","LESSON_PREPARATION",{})
+    with pytest.raises(store.WorkerPersistenceError):
+        store.start_worker_run(db,"run","LESSON_PREPARATION",{})
+    store.record_worker_event(db,"run","REFLECTION",{"summary":"Fictional"})
+    store.get_worker_run(db,"run")
+    for connection in connections:
+        with pytest.raises(sqlite3.ProgrammingError,match="closed"):
+            connection.execute("SELECT 1")
+
+
+def test_both_plan_revisions_survive_new_reader(tmp_path):
+    db=tmp_path/"plans.db"
+    store.initialize_database(db)
+    store.start_worker_run(db,"lesson","LESSON_PREPARATION",{})
+    store.save_worker_plan(db,"lesson",1,plan())
+    store.save_worker_plan(db,"lesson",2,plan(2))
+    reader="import json,sys; from eduflow.storage.sqlite_store import get_worker_run; print(json.dumps([p['revision'] for p in get_worker_run(sys.argv[1],'lesson')['plans']]))"
+    result=subprocess.run([sys.executable,"-B","-c",reader,str(db)],capture_output=True,text=True,check=True,timeout=10)
+    assert json.loads(result.stdout)==[1,2]
+
+
+@pytest.mark.parametrize("content", ["not JSON", '[]', '{"passed":"true"}'])
+@pytest.mark.asyncio
+async def test_model_protocol_rejects_bad_output(tmp_path, monkeypatch, grading_request, content):
+    from eduflow.api.model_client import InvalidModelResponseError
+    async def bad(*args,**kwargs):
+        return {"message":{"role":"assistant","content":content}},runtime.TokenUsage(input_tokens=7,output_tokens=2)
+    monkeypatch.setenv("EDUFLOW_MODEL","fixture-model")
+    monkeypatch.setattr(runtime,"request_model_turn",bad)
+    db=tmp_path/"protocol.db"
+    with pytest.raises(InvalidModelResponseError):
+        await run_grading(grading_request,db_path=db,run_id="protocol")
+    responses=[e for e in events(db,"protocol") if e["kind"]=="MODEL_RESPONSE"]
+    assert responses[0]["payload"]["usage"]=={"input_tokens":7,"output_tokens":2}
+
+
+@pytest.mark.asyncio
+async def test_model_client_sends_requested_schema_without_changing_default():
+    from eduflow.api.model_client import request_model_turn
+    sent=[]
+    def transport(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200,json={"message":{"role":"assistant","content":"{}"}})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(transport)) as client:
+        for schema in (None,{"type":"object","properties":{"passed":{"type":"boolean"}}}):
+            await request_model_turn(
+                client,base_url="http://provider.invalid",model="fixture",
+                messages=[],response_schema=schema,
+            )
+    assert set(sent[0]["format"]["required"])=={"answer","key_points","needs_teacher_review"}
+    assert sent[1]["format"]["properties"]=={"passed":{"type":"boolean"}}
+    assert all(body["stream"] is False for body in sent)
+
+
+@pytest.mark.asyncio
+async def test_input_and_budget_validation_precede_calls(tmp_path, model, grading_request, lesson_request):
+    for budget in (True,0,-1,4):
+        with pytest.raises(ValueError):
+            await run_grading(grading_request,db_path=tmp_path/"never.db",max_attempts=budget)
+    with pytest.raises(ValueError):
+        await run_lesson(lesson_request,db_path=tmp_path/"never.db",max_replans=2)
+    assert not (tmp_path/"never.db").exists()
+    model.assert_not_called()
+
+
+
+@pytest.mark.asyncio
+async def test_no_write_transaction_survives_model_boundary(tmp_path, model, grading_request):
+    db=tmp_path/"unlocked.db"
+    replies=[draft(),evaluation()]
+    def respond(kwargs):
+        with sqlite3.connect(db,timeout=0.1) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            assert connection.execute("SELECT count(*) FROM worker_runs").fetchone()[0]==1
+        return replies.pop(0)
+    model.side_effect=respond
+    assert (await run_grading(grading_request,db_path=db)).status=="proposed"
+
+
+@pytest.mark.asyncio
+async def test_cancellation_propagates_if_termination_persistence_fails(
+    tmp_path, model, lesson_request, monkeypatch
+):
+    def fail(*args,**kwargs):
+        raise store.WorkerPersistenceError("Injected termination failure")
+    monkeypatch.setattr(store,"finish_worker_run",fail)
+    model.side_effect=[plan(),asyncio.CancelledError()]
+    with pytest.raises(asyncio.CancelledError) as captured:
+        await run_lesson(lesson_request,db_path=tmp_path/"cancel.db")
+    assert "audit persistence failed" in captured.value.__notes__[0]
+
+
+@pytest.mark.asyncio
+async def test_evaluator_fabricated_evidence_is_protocol_error(tmp_path, model, grading_request):
+    from eduflow.api.model_client import InvalidModelResponseError
+    invalid=evaluation()
+    invalid["evidence_refs"]=["other-submission"]
+    model.side_effect=[draft(),invalid]
+    with pytest.raises(InvalidModelResponseError):
+        await run_grading(grading_request,db_path=tmp_path/"evidence.db")
+    assert model.call_count==2

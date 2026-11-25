@@ -43,6 +43,35 @@ def initialize_database(db_path: DatabasePath) -> None:
                 PRIMARY KEY (student_id, fact_key)
             );
 
+
+            CREATE TABLE IF NOT EXISTS worker_runs (
+                run_id TEXT PRIMARY KEY NOT NULL,
+                worker_type TEXT NOT NULL CHECK (worker_type IN ('ASSIGNMENT_GRADING', 'LESSON_PREPARATION')),
+                input_json TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('RUNNING', 'SUCCEEDED', 'INCOMPLETE', 'FAILED', 'TIMED_OUT', 'CANCELLED')),
+                termination_reason TEXT,
+                usage_json TEXT,
+                result_json TEXT,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+                completed_at TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS worker_plans (
+                run_id TEXT NOT NULL,
+                revision INTEGER NOT NULL CHECK (revision > 0),
+                plan_json TEXT NOT NULL,
+                PRIMARY KEY (run_id, revision)
+            );
+
+            CREATE TABLE IF NOT EXISTS worker_events (
+                run_id TEXT NOT NULL,
+                event_number INTEGER NOT NULL CHECK (event_number > 0),
+                kind TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+                PRIMARY KEY (run_id, event_number)
+            );
+
             COMMIT;
         """)
 
@@ -164,3 +193,117 @@ def get_student_fact(
         return None
 
     return json.loads(row[0])
+
+
+class WorkerPersistenceError(RuntimeError):
+    """Execution cannot continue with an unavailable or inconsistent ledger."""
+
+
+def _worker_json(value: object) -> str:
+    return json.dumps(value, allow_nan=False, ensure_ascii=True)
+
+
+def start_worker_run(
+    db_path: DatabasePath, run_id: str, worker_type: str, input_snapshot: dict,
+) -> None:
+    try:
+        with closing(sqlite3.connect(db_path)) as connection, connection:
+            connection.execute(
+                "INSERT INTO worker_runs (run_id, worker_type, input_json, status) VALUES (?, ?, ?, ?)",
+                (run_id, worker_type, _worker_json(input_snapshot), "RUNNING"),
+            )
+    except sqlite3.Error:
+        raise WorkerPersistenceError("Cannot start the worker ledger") from None
+
+
+def _insert_worker_event(connection, run_id: str, kind: str, payload: object) -> None:
+    next_number = connection.execute(
+        "SELECT COALESCE(MAX(event_number), 0) + 1 FROM worker_events WHERE run_id = ?",
+        (run_id,),
+    ).fetchone()[0]
+    connection.execute(
+        "INSERT INTO worker_events (run_id, event_number, kind, payload_json) VALUES (?, ?, ?, ?)",
+        (run_id, next_number, kind, _worker_json(payload)),
+    )
+
+
+def record_worker_event(
+    db_path: DatabasePath, run_id: str, kind: str, payload: object,
+) -> None:
+    try:
+        with closing(sqlite3.connect(db_path)) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            run = connection.execute(
+                "SELECT status FROM worker_runs WHERE run_id = ?", (run_id,),
+            ).fetchone()
+            if run is None or run[0] != "RUNNING":
+                raise WorkerPersistenceError("Worker run is absent or already terminated")
+            _insert_worker_event(connection, run_id, kind, payload)
+    except sqlite3.Error:
+        raise WorkerPersistenceError("Cannot append to the worker ledger") from None
+
+
+def save_worker_plan(
+    db_path: DatabasePath, run_id: str, revision: int, plan: dict,
+) -> None:
+    try:
+        with closing(sqlite3.connect(db_path)) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            run = connection.execute(
+                "SELECT status FROM worker_runs WHERE run_id = ?", (run_id,),
+            ).fetchone()
+            if run is None or run[0] != "RUNNING":
+                raise WorkerPersistenceError("Cannot plan for an inactive worker")
+            connection.execute(
+                "INSERT INTO worker_plans (run_id, revision, plan_json) VALUES (?, ?, ?)",
+                (run_id, revision, _worker_json(plan)),
+            )
+            _insert_worker_event(connection, run_id, "PLAN_SAVED", {"revision": revision})
+    except sqlite3.Error:
+        raise WorkerPersistenceError("Cannot persist the worker plan") from None
+
+
+def finish_worker_run(
+    db_path: DatabasePath, run_id: str, status: str, reason: str,
+    usage: dict, result: object,
+) -> None:
+    try:
+        with closing(sqlite3.connect(db_path)) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                """UPDATE worker_runs
+                   SET status = ?, termination_reason = ?, usage_json = ?, result_json = ?,
+                       completed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                   WHERE run_id = ? AND status = ?""",
+                (status, reason, _worker_json(usage), _worker_json(result), run_id, "RUNNING"),
+            )
+            if cursor.rowcount != 1:
+                raise WorkerPersistenceError("Cannot terminate an inactive worker")
+            _insert_worker_event(connection, run_id, "TERMINATED", {"status": status, "reason": reason})
+    except sqlite3.Error:
+        raise WorkerPersistenceError("Cannot persist worker termination") from None
+
+
+def get_worker_run(db_path: DatabasePath, run_id: str) -> dict | None:
+    try:
+        with closing(sqlite3.connect(db_path)) as connection:
+            connection.row_factory = sqlite3.Row
+            row = connection.execute("SELECT * FROM worker_runs WHERE run_id = ?", (run_id,)).fetchone()
+            if row is None:
+                return None
+            run = dict(row)
+            run["events"] = [
+                {**dict(event), "payload": json.loads(event["payload_json"])}
+                for event in connection.execute(
+                    "SELECT * FROM worker_events WHERE run_id = ? ORDER BY event_number", (run_id,),
+                )
+            ]
+            run["plans"] = [
+                {**dict(plan), "plan": json.loads(plan["plan_json"])}
+                for plan in connection.execute(
+                    "SELECT * FROM worker_plans WHERE run_id = ? ORDER BY revision", (run_id,),
+                )
+            ]
+            return run
+    except sqlite3.Error:
+        raise WorkerPersistenceError("Cannot read the worker ledger") from None

@@ -1,0 +1,72 @@
+{
+  "grading_request": {
+    "student_id": "fictional-learner-1",
+    "course_id": "fictional-oop",
+    "assignment_id": "fictional-counter",
+    "submission_id": "fictional-submission-1",
+    "submission_revision": 1,
+    "submission_evidence": {
+      "line-1": "public class Counter {",
+      "line-2": "  private int value = 0;",
+      "line-3": "  public void increment() { value++; }",
+      "line-4": "  public int getValue() { return value; }",
+      "line-5": "}"
+    },
+    "rubric": {
+      "rubric_id": "fictional-counter-rubric",
+      "version": "1",
+      "course_id": "fictional-oop",
+      "assignment_id": "fictional-counter",
+      "criteria": [
+        {
+          "criterion_id": "correctness",
+          "description": "Counter starts at zero, increments, and exposes the current value.",
+          "maximum": 40
+        },
+        {
+          "criterion_id": "design",
+          "description": "State is private and accessed through instance methods.",
+          "maximum": 25
+        },
+        {
+          "criterion_id": "errors",
+          "description": "Explain and handle integer overflow or document why it is out of scope.",
+          "maximum": 20
+        },
+        {
+          "criterion_id": "readability",
+          "description": "Use readable Java naming and formatting.",
+          "maximum": 15
+        }
+      ]
+    }
+  },
+  "reference_example": {
+    "description": "A fictional comparison example for human review, excluded from live evaluator prompts.",
+    "submission_id": "fictional-submission-1",
+    "rubric_id": "fictional-counter-rubric",
+    "rubric_version": "1",
+    "scores": {
+      "correctness": 40,
+      "design": 25,
+      "errors": 0,
+      "readability": 15
+    },
+    "total": 80,
+    "explanation": "The short submission implements basic counter behavior and encapsulation but does not address overflow. This is one reviewer example."
+  },
+  "lesson_request": {
+    "course_id": "fictional-oop",
+    "objectives": [
+      "Explain how private state and public methods provide encapsulation."
+    ],
+    "audience": "Fictional first-year programming learners",
+    "learning_level": "beginner",
+    "duration_minutes": 20,
+    "context_version": "1",
+    "context": {
+      "note-1": "A class can keep a field private and expose public methods that validate or control changes to that field.",
+      "note-2": "A Counter with private int value and public increment() and getValue() methods is a small encapsulation example."
+    }
+  }
+}
