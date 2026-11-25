@@ -1,0 +1,32 @@
+{
+  "baseline": "998cad5",
+  "stage": "Frozen before Evidence Gate core implementation",
+  "encoding": "UTF-8; LF line endings",
+  "files": {
+    "authority.json": "e42780e6fb1282b70071d45c8881da9a37251744158b7d057b2cbc2f84764eec",
+    "invocations.json": "03e7516aeb94027fd307f4dcacf70f6cd6b3ad02d331f23114be3f526c9115f1"
+  },
+  "historical_files": {
+    "data/synthetic/README.md": "5089db1cc2aa5a4a7f63d69955147350dc8d20ae706e095ea06dceebf10e2829",
+    "data/synthetic/d5/assignment-guidelines.md": "5eec3bd5541985dbf699a93d7ce6d011e6143ab79520e71d69629e87a9b96940",
+    "data/synthetic/d5/attendance-policy.md": "a65f18a1c3d7fe3a6ea461073a4ee4ce43adf2434779e0963fee5b3613286ff0",
+    "data/synthetic/d5/course-assessment-rules.md": "7fbcde89b932d68519513ce90be85d89b9a474c5e2c593277a78b70506486fbd",
+    "data/synthetic/d5/java-oop-notes.md": "c9613ae43a12915364b988088b8999fa4ae6d0849f764d53ca1ed8e2994492b1",
+    "data/synthetic/d5/manifest.json": "dc0b3acc6f579dcca4f8e174d7384a45dfaf094403959ba2483567157b4d4beb",
+    "data/synthetic/d5/refund-policy.md": "008f4255676cd07f6c90739b014fe02516e8110cb7f64b49cb875d6582cc5c69",
+    "data/synthetic/d7/workflows.json": "8fa2d340c5a970af339da002723896436ef99f348872757ff7448cfc27760f91",
+    "data/synthetic/d8/evidence_validation.json": "02449c842ae249fe67d3702b18ffb2f69239b34ea5839bb7dc667789ba8263cf",
+    "data/synthetic/d8/executor_validation.json": "daba3921dc1d4a8351e0cc3109562e88d1075fecd27bb3d2f7156669637533f1",
+    "evals/D6_VERIFICATION.md": "1486428879a493b4bb8b3e437f124b862949ba8e1cad114c5d25063b8e6b20ad",
+    "evals/D7_VERIFICATION.md": "d9f5a2a2caeb606aea258e51783811d04e5547ff68ff061e80d2cb7304d9d6e5",
+    "evals/D8_VERIFICATION.md": "7e0625b735a6a96fe53b2175e6e17351fb762476ef4a9744eb3a0c1dffe6212a",
+    "evals/README.md": "be7f501179991bd86a590f231922f6fe13526470df5142813cc4498ec04f6097",
+    "evals/d5_repair.py": "52f91d33b5ede19a8ac3604babea61aa3d162deb58dbbc32ddd2e9f977e6f56f",
+    "evals/d5_repair_validation_cases.json": "742d4eefa0f6d527b4fa8e8f364fe814b222ab8d4d5c34100e2c4626753115d1",
+    "evals/d5_smoke.py": "b3af289d4253b63115906624298217e310896472da1afcb3df8cfab02540a555",
+    "evals/d5_smoke_cases.json": "50fe327bfdc1f69b669130e57d5cc2a8fcba5db31af448d96ed6cbd97f05ed83",
+    "evals/d7_smoke.py": "072aa7205d62c49a5a87d176c0d1db70be2a5112ef564d502ae781a627940a78",
+    "evals/d8_smoke.py": "6aebf5b9be3df80d4a50534b721d427d88c206a1009f2d8de82ac671462779bf"
+  },
+  "case_policy": "Synthetic development validation; original D8 requests are known regressions, not independent holdouts. No tuning against these cases. P1 case is a pinned Trigger decision, not a Trigger implementation."
+}

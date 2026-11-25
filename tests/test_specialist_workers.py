@@ -41,6 +41,7 @@ def grading_request():
 @pytest.fixture
 def lesson_request():
     return LessonRequest.model_validate({
+        "operation": "PREPARE",
         "course_id": "fictional-oop", "objectives": ["Explain encapsulation"],
         "audience": "Fictional beginning programmers", "learning_level": "beginner",
         "duration_minutes": 30,
@@ -496,7 +497,12 @@ async def test_evaluator_fabricated_evidence_is_protocol_error(tmp_path, model, 
 @pytest.fixture
 def executor_cases():
     frozen = Path(__file__).resolve().parents[1] / "data/synthetic/d8/executor_validation.json"
-    return {case["case_id"]: LessonRequest.model_validate(case["request"])
+    operations = {"A_original": "PREPARE", "B_independent": "PREPARE",
+                  "C_synthetic": "FICTIONAL_EXAMPLES"}
+    # The historical negative checks the legacy Executor, before gate integration.
+    operations["D_negative"] = "PREPARE"
+    return {case["case_id"]: LessonRequest.model_validate(
+                {**case["request"], "operation": operations[case["case_id"]]})
             for case in json.loads(frozen.read_text(encoding="utf-8"))["cases"]}
 
 
@@ -620,3 +626,8 @@ async def test_invalid_replan_identity_is_not_persisted(tmp_path, model, lesson_
     assert run["plans"][0]["plan"]["plan_id"] == "plan-1"
     assert run["termination_reason"] == "INVALID_MODEL_OUTPUT"
     assert not any(e["kind"] == "REPLAN_APPLIED" for e in run["events"])
+    rejections = [e["payload"] for e in run["events"] if e["kind"] == "MODEL_OUTPUT_REJECTED"]
+    assert len(rejections) == 1
+    assert rejections[0]["stage"] == "semantic"
+    assert rejections[0]["call_number"] == 3
+    assert rejections[0]["field_paths"] == [invalid]

@@ -1,0 +1,260 @@
+{
+  "schema_version": "d8.1-authority-v1",
+  "provenance": {
+    "author": "Codex under student-approved fixture/scaffolding scope",
+    "origin": "Application-owned synthetic canonical records authored before invocation copies; not derived from incoming evidence or model output.",
+    "factual_status": "Fictional controlled fixtures, not independently verified real-world student data."
+  },
+  "assessments": [
+    {
+      "scope": {
+        "course_id": "fictional-d81-logic",
+        "assessment_id": "logic-check-01",
+        "criterion_id": "and-truth-table",
+        "criterion_version": "2",
+        "cohort_id": "logic-cohort-01"
+      },
+      "cohort_revision": 4,
+      "expected_student_ids": [
+        "synthetic-A",
+        "synthetic-B",
+        "synthetic-C"
+      ],
+      "snapshot": {
+        "course_id": "fictional-d81-logic",
+        "assessment_id": "logic-check-01",
+        "criterion_id": "and-truth-table",
+        "criterion_version": "2",
+        "cohort_id": "logic-cohort-01",
+        "snapshot_id": "logic-snapshot-01",
+        "snapshot_revision": 8,
+        "cohort_revision": 4,
+        "records": [
+          {
+            "course_id": "fictional-d81-logic",
+            "assessment_id": "logic-check-01",
+            "criterion_id": "and-truth-table",
+            "criterion_version": "2",
+            "cohort_id": "logic-cohort-01",
+            "record_id": "logic-A",
+            "record_revision": 3,
+            "student_id": "synthetic-A",
+            "outcome": "MET"
+          },
+          {
+            "course_id": "fictional-d81-logic",
+            "assessment_id": "logic-check-01",
+            "criterion_id": "and-truth-table",
+            "criterion_version": "2",
+            "cohort_id": "logic-cohort-01",
+            "record_id": "logic-B",
+            "record_revision": 5,
+            "student_id": "synthetic-B",
+            "outcome": "NOT_MET"
+          },
+          {
+            "course_id": "fictional-d81-logic",
+            "assessment_id": "logic-check-01",
+            "criterion_id": "and-truth-table",
+            "criterion_version": "2",
+            "cohort_id": "logic-cohort-01",
+            "record_id": "logic-C",
+            "record_revision": 2,
+            "student_id": "synthetic-C",
+            "outcome": "MET"
+          }
+        ]
+      }
+    },
+    {
+      "scope": {
+        "course_id": "fictional-d81-logic",
+        "assessment_id": "logic-unassessed-02",
+        "criterion_id": "and-truth-table",
+        "criterion_version": "2",
+        "cohort_id": "logic-cohort-01"
+      },
+      "cohort_revision": 4,
+      "expected_student_ids": [
+        "synthetic-A",
+        "synthetic-B",
+        "synthetic-C"
+      ],
+      "snapshot": {
+        "course_id": "fictional-d81-logic",
+        "assessment_id": "logic-unassessed-02",
+        "criterion_id": "and-truth-table",
+        "criterion_version": "2",
+        "cohort_id": "logic-cohort-01",
+        "snapshot_id": "logic-unassessed-snapshot",
+        "snapshot_revision": 8,
+        "cohort_revision": 4,
+        "records": [
+          {
+            "course_id": "fictional-d81-logic",
+            "assessment_id": "logic-unassessed-02",
+            "criterion_id": "and-truth-table",
+            "criterion_version": "2",
+            "cohort_id": "logic-cohort-01",
+            "record_id": "logic-A-unknown",
+            "record_revision": 3,
+            "student_id": "synthetic-A",
+            "outcome": "UNASSESSED"
+          },
+          {
+            "course_id": "fictional-d81-logic",
+            "assessment_id": "logic-unassessed-02",
+            "criterion_id": "and-truth-table",
+            "criterion_version": "2",
+            "cohort_id": "logic-cohort-01",
+            "record_id": "logic-B-unknown",
+            "record_revision": 5,
+            "student_id": "synthetic-B",
+            "outcome": "NOT_MET"
+          },
+          {
+            "course_id": "fictional-d81-logic",
+            "assessment_id": "logic-unassessed-02",
+            "criterion_id": "and-truth-table",
+            "criterion_version": "2",
+            "cohort_id": "logic-cohort-01",
+            "record_id": "logic-C-unknown",
+            "record_revision": 2,
+            "student_id": "synthetic-C",
+            "outcome": "MET"
+          }
+        ]
+      }
+    }
+  ],
+  "risk_cases": [
+    {
+      "context": {
+        "case_id": "DEV-RISK-01",
+        "case_revision": 1,
+        "student_id": "synthetic-risk-learner",
+        "course_id": "fictional-risk-fractions",
+        "origin_event_id": "synthetic-risk-event-01",
+        "enrollment_evidence_revision": 7,
+        "policy_version": "p1-risk-defaults-v1",
+        "cutoff_at": "2026-11-24T00:00:00Z",
+        "reason_codes": [
+          "REPEATED_UNEXCUSED_ABSENCE",
+          "DECLINING_GRADES"
+        ],
+        "evidence_refs": [
+          {
+            "kind": "attendance",
+            "record_id": "absence-1",
+            "record_revision": 1,
+            "source_id": "session-1"
+          },
+          {
+            "kind": "attendance",
+            "record_id": "absence-2",
+            "record_revision": 1,
+            "source_id": "session-2"
+          },
+          {
+            "kind": "attendance",
+            "record_id": "absence-3",
+            "record_revision": 1,
+            "source_id": "session-3"
+          },
+          {
+            "kind": "grade",
+            "record_id": "grade-1",
+            "record_revision": 1,
+            "source_id": "assessment-1"
+          },
+          {
+            "kind": "grade",
+            "record_id": "grade-2",
+            "record_revision": 1,
+            "source_id": "assessment-2"
+          },
+          {
+            "kind": "grade",
+            "record_id": "grade-3",
+            "record_revision": 1,
+            "source_id": "assessment-3"
+          },
+          {
+            "kind": "grade",
+            "record_id": "grade-4",
+            "record_revision": 1,
+            "source_id": "assessment-4"
+          }
+        ],
+        "evidence_summary": "Pinned synthetic Trigger decision: three finalized unexcused sessions and committed scores 9/10, 16/20, 7/10, 14/20. Both P1 reason codes qualify. The Lesson Worker must not recalculate this decision."
+      },
+      "source_contract": "docs/evaluation.md DEV-RISK-01; docs/workflows.md academic-risk rules",
+      "source_records": {
+        "attendance": [
+          {
+            "record_id": "absence-1",
+            "record_revision": 1,
+            "session_id": "session-1",
+            "session_sequence": 1,
+            "status": "UNEXCUSED_ABSENCE",
+            "finalized": true
+          },
+          {
+            "record_id": "absence-2",
+            "record_revision": 1,
+            "session_id": "session-2",
+            "session_sequence": 2,
+            "status": "UNEXCUSED_ABSENCE",
+            "finalized": true
+          },
+          {
+            "record_id": "absence-3",
+            "record_revision": 1,
+            "session_id": "session-3",
+            "session_sequence": 3,
+            "status": "UNEXCUSED_ABSENCE",
+            "finalized": true
+          }
+        ],
+        "grades": [
+          {
+            "record_id": "grade-1",
+            "record_revision": 1,
+            "assessment_id": "assessment-1",
+            "earned": 9,
+            "maximum": 10,
+            "committed": true,
+            "effective_time": "2026-11-11T00:00:00Z"
+          },
+          {
+            "record_id": "grade-2",
+            "record_revision": 1,
+            "assessment_id": "assessment-2",
+            "earned": 16,
+            "maximum": 20,
+            "committed": true,
+            "effective_time": "2026-11-12T00:00:00Z"
+          },
+          {
+            "record_id": "grade-3",
+            "record_revision": 1,
+            "assessment_id": "assessment-3",
+            "earned": 7,
+            "maximum": 10,
+            "committed": true,
+            "effective_time": "2026-11-13T00:00:00Z"
+          },
+          {
+            "record_id": "grade-4",
+            "record_revision": 1,
+            "assessment_id": "assessment-4",
+            "earned": 14,
+            "maximum": 20,
+            "committed": true,
+            "effective_time": "2026-11-14T00:00:00Z"
+          }
+        ]
+      }
+    }
+  ]
+}

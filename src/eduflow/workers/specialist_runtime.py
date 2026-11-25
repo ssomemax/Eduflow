@@ -7,10 +7,12 @@ from time import monotonic
 from uuid import uuid4
 
 import httpx
+from pydantic import ValidationError
 from eduflow.api.model_client import InvalidModelResponseError, log_usage, request_model_turn
 from eduflow.api.schemas import TokenUsage
 from eduflow.storage import sqlite_store as store
 from eduflow.workers.qa import aggregate_usage
+from .rejection_metadata import build_rejection_metadata
 
 
 def bounded_integer(value: int, name: str, maximum: int, minimum: int = 1) -> None:
@@ -76,6 +78,13 @@ class WorkerSession:
         self.finished = True
         self.reason = reason
 
+    def reject_output(self, stage, schema, payload=None, error=None):
+        self.event("MODEL_OUTPUT_REJECTED", build_rejection_metadata(
+            run_id=self.run_id, call_number=len(self.turn_usage), schema_version="d8.1-v1",
+            stage=stage, error_code="INVALID_MODEL_OUTPUT", schema=schema, payload=payload,
+            usage=self.turn_usage[-1], error=error,
+        ))
+
     async def call(self, client: httpx.AsyncClient, task: str, schema, data: dict):
         if len(self.turn_usage) >= self.call_limit:
             raise RuntimeError("Worker model budget exhausted")
@@ -92,23 +101,35 @@ class WorkerSession:
             )},
             {"role": "user", "content": json.dumps(data, ensure_ascii=True)},
         ]
-        payload, usage = await request_model_turn(
-            client, base_url=self.base_url, model=self.model, messages=messages,
-            response_schema=schema.model_json_schema(),
-            think=False if self.model.split(":")[0] == "qwen3.5" else None,
-        )
+        try:
+            payload, usage = await request_model_turn(
+                client, base_url=self.base_url, model=self.model, messages=messages,
+                response_schema=schema.model_json_schema(),
+                think=False if self.model.split(":")[0] == "qwen3.5" else None,
+            )
+        except InvalidModelResponseError:
+            self.reject_output("parse", schema)
+            raise
         self.turn_usage[-1] = usage
         self.event("MODEL_RESPONSE", {"task": task, "call_number": len(self.turn_usage),
                                       "usage": usage.model_dump()})
         message = payload.get("message")
         if not isinstance(message, dict) or message.get("role") != "assistant" or message.get("tool_calls"):
+            self.reject_output("parse", schema)
             raise InvalidModelResponseError("Specialist model returned an invalid message")
         content = message.get("content")
         if not isinstance(content, str):
+            self.reject_output("parse", schema)
             raise InvalidModelResponseError("Specialist model returned invalid content")
         try:
-            return schema.model_validate(json.loads(content))
+            parsed = json.loads(content)
         except (ValueError, RecursionError):
+            self.reject_output("parse", schema)
+            raise InvalidModelResponseError("Specialist model returned invalid structured output") from None
+        try:
+            return schema.model_validate(parsed)
+        except (ValidationError, RecursionError) as error:
+            self.reject_output("schema", schema, parsed, error)
             raise InvalidModelResponseError("Specialist model returned invalid structured output") from None
 
     def __exit__(self, error_type, error, traceback):

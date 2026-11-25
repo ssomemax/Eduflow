@@ -1,18 +1,55 @@
 """Persisted lesson planning with bounded steps and one explicit replan."""
+import sqlite3
+from urllib.parse import quote
+from uuid import uuid4
+
 import httpx
 
 from eduflow.api.model_client import InvalidModelResponseError
+from eduflow.api.schemas import TokenUsage
 from eduflow.storage import sqlite_store as store
+from .evidence_gate import EvidenceAuthority, EvidenceAuthorityError, check_evidence, count_met, validate_risk_context
+from .rejection_metadata import SemanticOutputError
 from .specialist_runtime import WorkerSession, bounded_integer
-from .specialist_schemas import LessonPlan, LessonRequest, LessonResult, StepResult
+from .specialist_schemas import LessonPlan, LessonRequest, LessonResult, RiskEvidenceRef, RiskPreparationContext, StepResult
+
+
+_RISK_CITATION_PREFIX = "risk:"
+_CITATION_REQUIREMENTS = (
+    "Use exact citation_catalog keys in evidence_refs. "
+    "Use teaching entries for teaching materials and cite relevant pinned risk entries for risk claims."
+)
+
+
+def _risk_citation_token(context: RiskPreparationContext, ref: RiskEvidenceRef) -> str:
+    parts = (context.case_id, context.case_revision, ref.kind, ref.record_id, ref.record_revision)
+    return _RISK_CITATION_PREFIX + ":".join(quote(str(part), safe="") for part in parts)
+
+
+def _build_citation_catalog(
+    teaching_context: dict[str, str], verified_risk: RiskPreparationContext | None,
+) -> dict[str, dict[str, str | int]]:
+    if any(key.startswith(_RISK_CITATION_PREFIX) for key in teaching_context):
+        raise ValueError("Teaching context uses the reserved risk citation namespace")
+    catalog = {key: {"kind": "teaching", "source_id": key} for key in sorted(teaching_context)}
+    if verified_risk is not None:
+        for ref in verified_risk.evidence_refs:
+            token = _risk_citation_token(verified_risk, ref)
+            catalog[token] = {
+                **ref.model_dump(),
+                "case_id": verified_risk.case_id,
+                "case_revision": verified_risk.case_revision,
+            }
+    return catalog
 
 
 def validate_plan(plan: LessonPlan, max_steps: int, previous: LessonPlan | None) -> None:
     expected_revision = previous.revision + 1 if previous else 1
     if len(plan.steps) > max_steps or plan.revision != expected_revision:
-        raise InvalidModelResponseError("Lesson plan has an invalid size or revision")
+        fields = ("steps",) if len(plan.steps) > max_steps else ("revision",)
+        raise SemanticOutputError("Lesson plan has an invalid size or revision", *fields)
     if previous is not None and plan.plan_id != previous.plan_id:
-        raise InvalidModelResponseError("Replan must retain the plan identity")
+        raise SemanticOutputError("Replan must retain the plan identity", "plan_id")
 
 
 def preserve_completed(previous: LessonPlan, revised: LessonPlan, completed: dict) -> dict:
@@ -28,20 +65,23 @@ def preserve_completed(previous: LessonPlan, revised: LessonPlan, completed: dic
     return retained
 
 
-def validate_step(result: StepResult, plan: LessonPlan, current, request: LessonRequest) -> None:
+def validate_step(result: StepResult, plan: LessonPlan, current, citation_catalog) -> None:
     if result.step_id != current.step_id or result.plan_revision != plan.revision:
-        raise InvalidModelResponseError("Step result has an invalid identity or revision")
-    if not set(result.evidence_refs) <= set(request.context):
-        raise InvalidModelResponseError("Step result referenced unavailable teaching evidence")
+        fields = ("step_id",) if result.step_id != current.step_id else ("plan_revision",)
+        raise SemanticOutputError("Step result has an invalid identity or revision", *fields)
+    if not set(result.evidence_refs) <= citation_catalog.keys():
+        raise SemanticOutputError("Step result referenced unavailable lesson evidence", "evidence_refs")
     if result.status == "succeeded" and result.issues:
-        raise InvalidModelResponseError("Successful step contains unresolved issues")
+        raise SemanticOutputError("Successful step contains unresolved issues", "issues")
     if result.status == "recoverable_failure" and not result.issues:
-        raise InvalidModelResponseError("Recoverable failure needs explicit issues")
+        raise SemanticOutputError("Recoverable failure needs explicit issues", "issues")
 
 
-async def propose_plan(run, client, request, max_steps, previous, completed, issues):
+async def propose_plan(run, client, request, max_steps, previous, completed, issues, citation_catalog):
     plan = await run.call(client, "lesson plan", LessonPlan, {
         "request": request.model_dump(mode="json"),
+        "citation_catalog": citation_catalog,
+        "citation_requirements": _CITATION_REQUIREMENTS,
         "planning_requirements": (
             "Assign every step a non-empty, non-whitespace, unique step_id "
             "(for example S1 and S2). Use an empty dependencies list [] for root steps. "
@@ -58,26 +98,81 @@ async def propose_plan(run, client, request, max_steps, previous, completed, iss
         "completed_results": [value.model_dump() for value in completed.values()],
         "corrections": issues,
     })
-    validate_plan(plan, max_steps, previous)
+    try:
+        validate_plan(plan, max_steps, previous)
+    except InvalidModelResponseError as error:
+        run.reject_output("semantic", LessonPlan, error=error)
+        raise
     store.save_worker_plan(run.db_path, run.run_id, plan.revision, plan.model_dump())
     return plan
+
+
+def _require_authority(authority: EvidenceAuthority | None) -> EvidenceAuthority:
+    if authority is None:
+        raise EvidenceAuthorityError("Lesson evidence authority is not configured")
+    return authority
+
+
+def _run_attainment(request, db_path, run_id, authority) -> LessonResult:
+    if run_id is None:
+        run_id = str(uuid4())
+    elif not isinstance(run_id, str) or not run_id.strip():
+        raise ValueError("run_id must be a nonblank string")
+    usage = TokenUsage(input_tokens=None, output_tokens=None)
+    try:
+        store.initialize_database(db_path)
+    except (sqlite3.Error, OSError):
+        raise store.WorkerPersistenceError("Cannot initialize the worker ledger") from None
+    store.start_worker_run(db_path, run_id, "LESSON_PREPARATION", request.model_dump(mode="json"))
+    try:
+        decision = check_evidence(request, _require_authority(authority))
+        verified = decision.verified
+        count = None
+        if verified is not None:
+            query = request.attainment_query
+            assert query is not None  # Required by the attainment request schema.
+            count = count_met(query, verified)
+        reason = "ATTAINMENT_COUNT_COMPLETE" if count is not None else "INSUFFICIENT_EVIDENCE"
+        result = LessonResult(
+            run_id=run_id, kind="attainment_count" if count is not None else "evidence_rejected",
+            complete=count is not None, needs_teacher_review=True, termination_reason=reason,
+            plan=None, completed_steps=[], step_attempts=0, replans=0, usage=usage,
+            attainment_result=count, evidence_issues=decision.issues,
+        )
+    except Exception as error:
+        reason = "EVIDENCE_AUTHORITY_FAILED" if isinstance(error, EvidenceAuthorityError) else "WORKER_FAILED"
+        store.finish_worker_run(db_path, run_id, "FAILED", reason, usage.model_dump(), None)
+        raise
+    store.finish_worker_run(
+        db_path, run_id, "SUCCEEDED" if result.complete else "INCOMPLETE",
+        result.termination_reason, usage.model_dump(), result.model_dump(mode="json"),
+    )
+    return result
 
 
 async def run_lesson(
     request: LessonRequest, *, db_path, max_plan_steps: int = 4,
     max_replans: int = 1, max_step_attempts: int = 6, run_id: str | None = None,
+    evidence_authority: EvidenceAuthority | None = None,
 ) -> LessonResult:
     bounded_integer(max_plan_steps, "max_plan_steps", 4)
     bounded_integer(max_replans, "max_replans", 1, minimum=0)
     bounded_integer(max_step_attempts, "max_step_attempts", 6)
     request = LessonRequest.model_validate(request)
+    if request.operation == "ATTAINMENT_COUNT":
+        return _run_attainment(request, db_path, run_id, evidence_authority)
+    trusted = None
+    if request.risk_context is not None:
+        trusted = validate_risk_context(request, _require_authority(evidence_authority))
+        request = request.model_copy(update={"risk_context": trusted})
+    citation_catalog = _build_citation_catalog(request.context, trusted)
     attempts, replans = 0, 0
     completed = {}
     with WorkerSession(
         db_path, "LESSON_PREPARATION", request, run_id, 1 + max_replans + max_step_attempts,
     ) as run:
         async with httpx.AsyncClient(timeout=run.timeout) as client:
-            plan = await propose_plan(run, client, request, max_plan_steps, None, completed, [])
+            plan = await propose_plan(run, client, request, max_plan_steps, None, completed, [], citation_catalog)
             reason = "COMPLETE"
             while len(completed) < len(plan.steps):
                 if attempts >= max_step_attempts:
@@ -91,6 +186,8 @@ async def run_lesson(
                 result = await run.call(client, "lesson step", StepResult, {
                     "request": request.model_dump(mode="json"), "plan": plan.model_dump(),
                     "step": current.model_dump(),
+                    "citation_catalog": citation_catalog,
+                    "citation_requirements": _CITATION_REQUIREMENTS,
                     "execution_requirements": (
                         "Draft the prospective teaching material requested by this step using the supplied context. "
                         "Treat learning outcomes as intended goals, not proof of completed learning. "
@@ -110,7 +207,13 @@ async def run_lesson(
                         value.model_dump() for value in completed.values()
                     ],
                 })
-                validate_step(result, plan, current, request)
+                try:
+                    validate_step(result, plan, current, citation_catalog)
+                except InvalidModelResponseError as error:
+                    run.reject_output("semantic", StepResult, {
+                        "status": result.status, "failure_code": result.failure_code,
+                    }, error)
+                    raise
                 run.event("STEP_RESULT", {"attempt": attempts, "result": result.model_dump()})
                 if result.status == "succeeded":
                     completed[current.step_id] = result
@@ -125,7 +228,7 @@ async def run_lesson(
                     reason = "MAX_REPLANS_REACHED"
                     break
                 revised = await propose_plan(
-                    run, client, request, max_plan_steps, plan, completed, result.issues,
+                    run, client, request, max_plan_steps, plan, completed, result.issues, citation_catalog,
                 )
                 completed = preserve_completed(plan, revised, completed)
                 run.event("REPLAN_APPLIED", {

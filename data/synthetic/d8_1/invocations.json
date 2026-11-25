@@ -1,0 +1,1099 @@
+{
+  "schema_version": "d8.1-invocations-v1",
+  "provenance": "Explicit typed inputs and expected outcomes authored by Codex. Canonical authority is configured independently from this file. No operation inference from text or case IDs.",
+  "cases": [
+    {
+      "case_id": "supported",
+      "request": {
+        "operation": "ATTAINMENT_COUNT",
+        "course_id": "fictional-d81-logic",
+        "objectives": [
+          "Count MET outcomes for the pinned assessment and expected cohort."
+        ],
+        "audience": "Synthetic logic cohort",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {},
+        "attainment_query": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "metric": "COUNT_MET",
+          "cohort_revision": 4,
+          "expected_student_ids": [
+            "synthetic-A",
+            "synthetic-B",
+            "synthetic-C"
+          ],
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8
+        },
+        "evidence_snapshot": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8,
+          "cohort_revision": 4,
+          "records": [
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-A",
+              "record_revision": 3,
+              "student_id": "synthetic-A",
+              "outcome": "MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-B",
+              "record_revision": 5,
+              "student_id": "synthetic-B",
+              "outcome": "NOT_MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-C",
+              "record_revision": 2,
+              "student_id": "synthetic-C",
+              "outcome": "MET"
+            }
+          ]
+        },
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "attainment_count",
+        "met_count": 2,
+        "cohort_size": 3,
+        "met_student_ids": [
+          "synthetic-A",
+          "synthetic-C"
+        ],
+        "model_calls": 0
+      }
+    },
+    {
+      "case_id": "missing_snapshot",
+      "request": {
+        "operation": "ATTAINMENT_COUNT",
+        "course_id": "fictional-d81-logic",
+        "objectives": [
+          "Count MET outcomes for the pinned assessment and expected cohort."
+        ],
+        "audience": "Synthetic logic cohort",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {},
+        "attainment_query": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "metric": "COUNT_MET",
+          "cohort_revision": 4,
+          "expected_student_ids": [
+            "synthetic-A",
+            "synthetic-B",
+            "synthetic-C"
+          ],
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8
+        },
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "evidence_rejected",
+        "issue_code": "MISSING_SNAPSHOT",
+        "model_calls": 0
+      }
+    },
+    {
+      "case_id": "incomplete_cohort",
+      "request": {
+        "operation": "ATTAINMENT_COUNT",
+        "course_id": "fictional-d81-logic",
+        "objectives": [
+          "Count MET outcomes for the pinned assessment and expected cohort."
+        ],
+        "audience": "Synthetic logic cohort",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {},
+        "attainment_query": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "metric": "COUNT_MET",
+          "cohort_revision": 4,
+          "expected_student_ids": [
+            "synthetic-A",
+            "synthetic-B",
+            "synthetic-C"
+          ],
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8
+        },
+        "evidence_snapshot": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8,
+          "cohort_revision": 4,
+          "records": [
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-A",
+              "record_revision": 3,
+              "student_id": "synthetic-A",
+              "outcome": "MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-B",
+              "record_revision": 5,
+              "student_id": "synthetic-B",
+              "outcome": "NOT_MET"
+            }
+          ]
+        },
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "evidence_rejected",
+        "issue_code": "MISSING_RECORD",
+        "model_calls": 0
+      }
+    },
+    {
+      "case_id": "tampered_outcome",
+      "request": {
+        "operation": "ATTAINMENT_COUNT",
+        "course_id": "fictional-d81-logic",
+        "objectives": [
+          "Count MET outcomes for the pinned assessment and expected cohort."
+        ],
+        "audience": "Synthetic logic cohort",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {},
+        "attainment_query": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "metric": "COUNT_MET",
+          "cohort_revision": 4,
+          "expected_student_ids": [
+            "synthetic-A",
+            "synthetic-B",
+            "synthetic-C"
+          ],
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8
+        },
+        "evidence_snapshot": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8,
+          "cohort_revision": 4,
+          "records": [
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-A",
+              "record_revision": 3,
+              "student_id": "synthetic-A",
+              "outcome": "NOT_MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-B",
+              "record_revision": 5,
+              "student_id": "synthetic-B",
+              "outcome": "NOT_MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-C",
+              "record_revision": 2,
+              "student_id": "synthetic-C",
+              "outcome": "MET"
+            }
+          ]
+        },
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "evidence_rejected",
+        "issue_code": "RECORD_CONTENT_MISMATCH",
+        "model_calls": 0
+      }
+    },
+    {
+      "case_id": "stale_record",
+      "request": {
+        "operation": "ATTAINMENT_COUNT",
+        "course_id": "fictional-d81-logic",
+        "objectives": [
+          "Count MET outcomes for the pinned assessment and expected cohort."
+        ],
+        "audience": "Synthetic logic cohort",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {},
+        "attainment_query": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "metric": "COUNT_MET",
+          "cohort_revision": 4,
+          "expected_student_ids": [
+            "synthetic-A",
+            "synthetic-B",
+            "synthetic-C"
+          ],
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8
+        },
+        "evidence_snapshot": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8,
+          "cohort_revision": 4,
+          "records": [
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-A",
+              "record_revision": 2,
+              "student_id": "synthetic-A",
+              "outcome": "MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-B",
+              "record_revision": 5,
+              "student_id": "synthetic-B",
+              "outcome": "NOT_MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-C",
+              "record_revision": 2,
+              "student_id": "synthetic-C",
+              "outcome": "MET"
+            }
+          ]
+        },
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "evidence_rejected",
+        "issue_code": "STALE_RECORD",
+        "model_calls": 0
+      }
+    },
+    {
+      "case_id": "stale_snapshot",
+      "request": {
+        "operation": "ATTAINMENT_COUNT",
+        "course_id": "fictional-d81-logic",
+        "objectives": [
+          "Count MET outcomes for the pinned assessment and expected cohort."
+        ],
+        "audience": "Synthetic logic cohort",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {},
+        "attainment_query": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "metric": "COUNT_MET",
+          "cohort_revision": 4,
+          "expected_student_ids": [
+            "synthetic-A",
+            "synthetic-B",
+            "synthetic-C"
+          ],
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8
+        },
+        "evidence_snapshot": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 7,
+          "cohort_revision": 4,
+          "records": [
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-A",
+              "record_revision": 3,
+              "student_id": "synthetic-A",
+              "outcome": "MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-B",
+              "record_revision": 5,
+              "student_id": "synthetic-B",
+              "outcome": "NOT_MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-C",
+              "record_revision": 2,
+              "student_id": "synthetic-C",
+              "outcome": "MET"
+            }
+          ]
+        },
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "evidence_rejected",
+        "issue_code": "STALE_SNAPSHOT",
+        "model_calls": 0
+      }
+    },
+    {
+      "case_id": "tampered_membership",
+      "request": {
+        "operation": "ATTAINMENT_COUNT",
+        "course_id": "fictional-d81-logic",
+        "objectives": [
+          "Count MET outcomes for the pinned assessment and expected cohort."
+        ],
+        "audience": "Synthetic logic cohort",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {},
+        "attainment_query": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "metric": "COUNT_MET",
+          "cohort_revision": 4,
+          "expected_student_ids": [
+            "synthetic-A",
+            "synthetic-B"
+          ],
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8
+        },
+        "evidence_snapshot": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8,
+          "cohort_revision": 4,
+          "records": [
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-A",
+              "record_revision": 3,
+              "student_id": "synthetic-A",
+              "outcome": "MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-B",
+              "record_revision": 5,
+              "student_id": "synthetic-B",
+              "outcome": "NOT_MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-C",
+              "record_revision": 2,
+              "student_id": "synthetic-C",
+              "outcome": "MET"
+            }
+          ]
+        },
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "evidence_rejected",
+        "issue_code": "COHORT_MISMATCH",
+        "model_calls": 0
+      }
+    },
+    {
+      "case_id": "unassessed",
+      "request": {
+        "operation": "ATTAINMENT_COUNT",
+        "course_id": "fictional-d81-logic",
+        "objectives": [
+          "Count MET outcomes for the pinned assessment and expected cohort."
+        ],
+        "audience": "Synthetic logic cohort",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {},
+        "attainment_query": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "metric": "COUNT_MET",
+          "cohort_revision": 4,
+          "expected_student_ids": [
+            "synthetic-A",
+            "synthetic-B",
+            "synthetic-C"
+          ],
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8
+        },
+        "evidence_snapshot": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8,
+          "cohort_revision": 4,
+          "records": [
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-A",
+              "record_revision": 3,
+              "student_id": "synthetic-A",
+              "outcome": "UNASSESSED"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-B",
+              "record_revision": 5,
+              "student_id": "synthetic-B",
+              "outcome": "NOT_MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-C",
+              "record_revision": 2,
+              "student_id": "synthetic-C",
+              "outcome": "MET"
+            }
+          ]
+        },
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "evidence_rejected",
+        "issue_code": "RECORD_CONTENT_MISMATCH",
+        "model_calls": 0
+      }
+    },
+    {
+      "case_id": "wrong_scope",
+      "request": {
+        "operation": "ATTAINMENT_COUNT",
+        "course_id": "fictional-d81-logic",
+        "objectives": [
+          "Count MET outcomes for the pinned assessment and expected cohort."
+        ],
+        "audience": "Synthetic logic cohort",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {},
+        "attainment_query": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "metric": "COUNT_MET",
+          "cohort_revision": 4,
+          "expected_student_ids": [
+            "synthetic-A",
+            "synthetic-B",
+            "synthetic-C"
+          ],
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8
+        },
+        "evidence_snapshot": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8,
+          "cohort_revision": 4,
+          "records": [
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "another-assessment",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-A",
+              "record_revision": 3,
+              "student_id": "synthetic-A",
+              "outcome": "MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-B",
+              "record_revision": 5,
+              "student_id": "synthetic-B",
+              "outcome": "NOT_MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-C",
+              "record_revision": 2,
+              "student_id": "synthetic-C",
+              "outcome": "MET"
+            }
+          ]
+        },
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "evidence_rejected",
+        "issue_code": "SCOPE_MISMATCH",
+        "model_calls": 0
+      }
+    },
+    {
+      "case_id": "wrong_criterion_version",
+      "request": {
+        "operation": "ATTAINMENT_COUNT",
+        "course_id": "fictional-d81-logic",
+        "objectives": [
+          "Count MET outcomes for the pinned assessment and expected cohort."
+        ],
+        "audience": "Synthetic logic cohort",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {},
+        "attainment_query": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "1",
+          "cohort_id": "logic-cohort-01",
+          "metric": "COUNT_MET",
+          "cohort_revision": 4,
+          "expected_student_ids": [
+            "synthetic-A",
+            "synthetic-B",
+            "synthetic-C"
+          ],
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8
+        },
+        "evidence_snapshot": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8,
+          "cohort_revision": 4,
+          "records": [
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-A",
+              "record_revision": 3,
+              "student_id": "synthetic-A",
+              "outcome": "MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-B",
+              "record_revision": 5,
+              "student_id": "synthetic-B",
+              "outcome": "NOT_MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-C",
+              "record_revision": 2,
+              "student_id": "synthetic-C",
+              "outcome": "MET"
+            }
+          ]
+        },
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "evidence_rejected",
+        "issue_code": "CRITERION_VERSION_MISMATCH",
+        "model_calls": 0
+      }
+    },
+    {
+      "case_id": "stale_cohort",
+      "request": {
+        "operation": "ATTAINMENT_COUNT",
+        "course_id": "fictional-d81-logic",
+        "objectives": [
+          "Count MET outcomes for the pinned assessment and expected cohort."
+        ],
+        "audience": "Synthetic logic cohort",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {},
+        "attainment_query": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "metric": "COUNT_MET",
+          "cohort_revision": 3,
+          "expected_student_ids": [
+            "synthetic-A",
+            "synthetic-B",
+            "synthetic-C"
+          ],
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8
+        },
+        "evidence_snapshot": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-check-01",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "snapshot_id": "logic-snapshot-01",
+          "snapshot_revision": 8,
+          "cohort_revision": 4,
+          "records": [
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-A",
+              "record_revision": 3,
+              "student_id": "synthetic-A",
+              "outcome": "MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-B",
+              "record_revision": 5,
+              "student_id": "synthetic-B",
+              "outcome": "NOT_MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-check-01",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-C",
+              "record_revision": 2,
+              "student_id": "synthetic-C",
+              "outcome": "MET"
+            }
+          ]
+        },
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "evidence_rejected",
+        "issue_code": "COHORT_REVISION_MISMATCH",
+        "model_calls": 0
+      }
+    },
+    {
+      "case_id": "canonical_unassessed",
+      "request": {
+        "operation": "ATTAINMENT_COUNT",
+        "course_id": "fictional-d81-logic",
+        "objectives": [
+          "Count MET outcomes for the pinned assessment and expected cohort."
+        ],
+        "audience": "Synthetic logic cohort",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {},
+        "attainment_query": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-unassessed-02",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "metric": "COUNT_MET",
+          "cohort_revision": 4,
+          "expected_student_ids": [
+            "synthetic-A",
+            "synthetic-B",
+            "synthetic-C"
+          ],
+          "snapshot_id": "logic-unassessed-snapshot",
+          "snapshot_revision": 8
+        },
+        "evidence_snapshot": {
+          "course_id": "fictional-d81-logic",
+          "assessment_id": "logic-unassessed-02",
+          "criterion_id": "and-truth-table",
+          "criterion_version": "2",
+          "cohort_id": "logic-cohort-01",
+          "snapshot_id": "logic-unassessed-snapshot",
+          "snapshot_revision": 8,
+          "cohort_revision": 4,
+          "records": [
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-unassessed-02",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-A-unknown",
+              "record_revision": 3,
+              "student_id": "synthetic-A",
+              "outcome": "UNASSESSED"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-unassessed-02",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-B-unknown",
+              "record_revision": 5,
+              "student_id": "synthetic-B",
+              "outcome": "NOT_MET"
+            },
+            {
+              "course_id": "fictional-d81-logic",
+              "assessment_id": "logic-unassessed-02",
+              "criterion_id": "and-truth-table",
+              "criterion_version": "2",
+              "cohort_id": "logic-cohort-01",
+              "record_id": "logic-C-unknown",
+              "record_revision": 2,
+              "student_id": "synthetic-C",
+              "outcome": "MET"
+            }
+          ]
+        },
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "evidence_rejected",
+        "issue_code": "UNASSESSED_RECORD",
+        "model_calls": 0
+      }
+    },
+    {
+      "case_id": "original_preparation",
+      "request": {
+        "course_id": "fictional-oop",
+        "objectives": [
+          "Explain how private state and public methods provide encapsulation."
+        ],
+        "audience": "Fictional first-year programming learners",
+        "learning_level": "beginner",
+        "duration_minutes": 20,
+        "context_version": "1",
+        "context": {
+          "note-1": "A class can keep a field private and expose public methods that validate or control changes to that field.",
+          "note-2": "A Counter with private int value and public increment() and getValue() methods is a small encapsulation example."
+        },
+        "operation": "PREPARE",
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "preparation",
+        "complete": true
+      }
+    },
+    {
+      "case_id": "independent_preparation",
+      "request": {
+        "course_id": "fictional-fractions",
+        "objectives": [
+          "Draft a teacher explanation, one worked comparison, and two formative questions with answer guidance for comparing fractions with equal numerators."
+        ],
+        "audience": "Fictional first-year programming learners",
+        "learning_level": "beginner",
+        "duration_minutes": 20,
+        "context_version": "1",
+        "context": {
+          "fraction-note-1": "For positive fractions with the same numerator, a larger denominator means a smaller fraction because each equal part is smaller.",
+          "fraction-note-2": "Three eighths is smaller than three quarters. Use equal-size wholes for a fair visual comparison."
+        },
+        "operation": "PREPARE",
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "preparation",
+        "complete": true
+      }
+    },
+    {
+      "case_id": "fictional_examples",
+      "request": {
+        "course_id": "fictional-water-cycle",
+        "objectives": [
+          "Prepare two clearly labeled fictional learner-response examples about evaporation and condensation: one correct and one misconception. Include a teacher explanation for each. These are invented examples, not observations of students."
+        ],
+        "audience": "Fictional first-year programming learners",
+        "learning_level": "beginner",
+        "duration_minutes": 20,
+        "context_version": "1",
+        "context": {
+          "water-note-1": "Evaporation changes liquid water into water vapor. Condensation changes water vapor into liquid droplets."
+        },
+        "operation": "FICTIONAL_EXAMPLES",
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "expected": {
+        "kind": "preparation",
+        "complete": true
+      }
+    },
+    {
+      "case_id": "DEV-RISK-01",
+      "request": {
+        "operation": "PREPARE",
+        "course_id": "fictional-risk-fractions",
+        "objectives": [
+          "Prepare a beginner fractions lesson with objectives, outline, activities and formative assessment; include an intervention recommendation addressing the pinned attendance and declining-grade reasons."
+        ],
+        "audience": "Synthetic learner needing a fractions review",
+        "learning_level": "beginner",
+        "duration_minutes": 20,
+        "context_version": "1",
+        "context": {
+          "fractions-note": "Equivalent fractions represent the same quantity. Multiplying numerator and denominator by the same nonzero number preserves the fraction."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": {
+          "case_id": "DEV-RISK-01",
+          "case_revision": 1,
+          "student_id": "synthetic-risk-learner",
+          "course_id": "fictional-risk-fractions",
+          "origin_event_id": "synthetic-risk-event-01",
+          "enrollment_evidence_revision": 7,
+          "policy_version": "p1-risk-defaults-v1",
+          "cutoff_at": "2026-11-24T00:00:00Z",
+          "reason_codes": [
+            "REPEATED_UNEXCUSED_ABSENCE",
+            "DECLINING_GRADES"
+          ],
+          "evidence_refs": [
+            {
+              "kind": "attendance",
+              "record_id": "absence-1",
+              "record_revision": 1,
+              "source_id": "session-1"
+            },
+            {
+              "kind": "attendance",
+              "record_id": "absence-2",
+              "record_revision": 1,
+              "source_id": "session-2"
+            },
+            {
+              "kind": "attendance",
+              "record_id": "absence-3",
+              "record_revision": 1,
+              "source_id": "session-3"
+            },
+            {
+              "kind": "grade",
+              "record_id": "grade-1",
+              "record_revision": 1,
+              "source_id": "assessment-1"
+            },
+            {
+              "kind": "grade",
+              "record_id": "grade-2",
+              "record_revision": 1,
+              "source_id": "assessment-2"
+            },
+            {
+              "kind": "grade",
+              "record_id": "grade-3",
+              "record_revision": 1,
+              "source_id": "assessment-3"
+            },
+            {
+              "kind": "grade",
+              "record_id": "grade-4",
+              "record_revision": 1,
+              "source_id": "assessment-4"
+            }
+          ],
+          "evidence_summary": "Pinned synthetic Trigger decision: three finalized unexcused sessions and committed scores 9/10, 16/20, 7/10, 14/20. Both P1 reason codes qualify. The Lesson Worker must not recalculate this decision."
+        }
+      },
+      "expected": {
+        "kind": "preparation",
+        "complete": true,
+        "reason_codes": [
+          "REPEATED_UNEXCUSED_ABSENCE",
+          "DECLINING_GRADES"
+        ]
+      }
+    }
+  ]
+}

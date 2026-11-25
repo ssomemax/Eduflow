@@ -39,7 +39,7 @@ def request(intent="QA", count=1, request_id="request-1"):
             entries.append(entry)
         value["grading_requests"]=entries
     elif intent=="LESSON_PREP":
-        value["lesson_request"]=fixture()["lesson_request"]
+        value["lesson_request"]={**fixture()["lesson_request"], "operation":"PREPARE"}
     else:
         value["message"]="An unsupported task"
     return value

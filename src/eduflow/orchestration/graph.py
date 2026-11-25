@@ -13,6 +13,7 @@ from eduflow.api.schemas import ChatResponse
 from eduflow.router.routing import classify_request, dispatch, route_request
 from eduflow.storage.sqlite_store import WorkerPersistenceError
 from eduflow.workers import grading, lesson_preparation, qa
+from eduflow.workers.evidence_gate import EvidenceAuthority, EvidenceAuthorityError
 from eduflow.workers.specialist_schemas import GradingOutcome, LessonResult
 from .schemas import (
     GraphRequest, GraphResponse, GraphState, SafeGraphError, TaskSnapshot, WorkerResult,
@@ -87,7 +88,10 @@ def aggregate_results(state):
     return {"ordered_results": ordered}
 
 
-def build_graph(*, db_path: str | Path, retrieve=None, router=classify_request):
+def build_graph(
+    *, db_path: str | Path, retrieve=None, router=classify_request,
+    evidence_authority: EvidenceAuthority | None = None,
+):
     """Compile reusable topology. All execution state arrives per invocation."""
     database = Path(db_path)
 
@@ -134,12 +138,17 @@ def build_graph(*, db_path: str | Path, retrieve=None, router=classify_request):
         try:
             outcome = LessonResult.model_validate(await lesson_preparation.run_lesson(
                 task.input.model_copy(deep=True), db_path=database, run_id=task.task_id,
+                evidence_authority=evidence_authority,
             ))
             if outcome.run_id != task.task_id:
                 raise GraphIntegrityError("Worker run ID differs from its task ID")
             result = _result(
                 task, status="SUCCEEDED" if outcome.complete else "INCOMPLETE", output=outcome,
             )
+        except EvidenceAuthorityError:
+            result = _result(task, status="FAILED", error=SafeGraphError(
+                code="EVIDENCE_AUTHORITY_FAILED", message="Lesson evidence authority failed",
+            ))
         except EXPECTED_FAILURES as error:
             result = _failure(error, task)
         return {"results": [result]}
