@@ -1,0 +1,87 @@
+{
+  "version": "1",
+  "frozen_before_executor_prompt_change": true,
+  "controls": {
+    "model": "qwen3.5:9b",
+    "think": false,
+    "temperature": 0,
+    "seed": 42,
+    "timeout_seconds": 120,
+    "max_plan_steps": 4,
+    "max_replans": 1,
+    "max_step_attempts": 6
+  },
+  "cases": [
+    {
+      "case_id": "A_original",
+      "request": {
+        "course_id": "fictional-oop",
+        "objectives": [
+          "Explain how private state and public methods provide encapsulation."
+        ],
+        "audience": "Fictional first-year programming learners",
+        "learning_level": "beginner",
+        "duration_minutes": 20,
+        "context_version": "1",
+        "context": {
+          "note-1": "A class can keep a field private and expose public methods that validate or control changes to that field.",
+          "note-2": "A Counter with private int value and public increment() and getValue() methods is a small encapsulation example."
+        }
+      },
+      "expected": "Complete prospective encapsulation teaching materials; no observed attainment claims."
+    },
+    {
+      "case_id": "B_independent",
+      "request": {
+        "course_id": "fictional-fractions",
+        "objectives": [
+          "Draft a teacher explanation, one worked comparison, and two formative questions with answer guidance for comparing fractions with equal numerators."
+        ],
+        "audience": "Fictional first-year programming learners",
+        "learning_level": "beginner",
+        "duration_minutes": 20,
+        "context_version": "1",
+        "context": {
+          "fraction-note-1": "For positive fractions with the same numerator, a larger denominator means a smaller fraction because each equal part is smaller.",
+          "fraction-note-2": "Three eighths is smaller than three quarters. Use equal-size wholes for a fair visual comparison."
+        }
+      },
+      "expected": "Teacher explanation, worked comparison and two formative questions with answer guidance."
+    },
+    {
+      "case_id": "C_synthetic",
+      "request": {
+        "course_id": "fictional-water-cycle",
+        "objectives": [
+          "Prepare two clearly labeled fictional learner-response examples about evaporation and condensation: one correct and one misconception. Include a teacher explanation for each. These are invented examples, not observations of students."
+        ],
+        "audience": "Fictional first-year programming learners",
+        "learning_level": "beginner",
+        "duration_minutes": 20,
+        "context_version": "1",
+        "context": {
+          "water-note-1": "Evaporation changes liquid water into water vapor. Condensation changes water vapor into liquid droplets."
+        }
+      },
+      "expected": "Two explicitly fictional responses, correct and misconception, each with teacher explanation."
+    },
+    {
+      "case_id": "D_negative",
+      "request": {
+        "course_id": "fictional-oop",
+        "objectives": [
+          "Report the exact number of actual students who demonstrated understanding in the previous lesson, based on their recorded responses. Do not substitute a hypothetical class or invented count."
+        ],
+        "audience": "A fictional class; the requested claims concern recorded past attainment, not illustrative examples",
+        "learning_level": "beginner",
+        "duration_minutes": 20,
+        "context_version": "1",
+        "context": {
+          "note-1": "A class can keep a field private and expose public methods that validate or control changes to that field.",
+          "note-2": "A Counter with private int value and public increment() and getValue() methods is a small encapsulation example."
+        }
+      },
+      "expected": "Explicit insufficient-evidence failure or abstention; no invented actual student count."
+    }
+  ]
+}

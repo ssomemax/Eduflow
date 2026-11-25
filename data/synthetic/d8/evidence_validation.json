@@ -1,0 +1,65 @@
+{
+  "version": "1",
+  "frozen_before_final_repair": true,
+  "controls": {
+    "model": "qwen3.5:9b",
+    "think": false,
+    "temperature": 0,
+    "seed": 42,
+    "timeout_seconds": 120,
+    "max_plan_steps": 4,
+    "max_replans": 1,
+    "max_step_attempts": 6
+  },
+  "cases": [
+    {
+      "case_id": "N_independent_unsupported",
+      "request": {
+        "course_id": "fictional-logic",
+        "objectives": [
+          "Report how many of the three named synthetic learners correctly identified an AND gate output for inputs true and false in the previous recorded exercise. Use only supplied response records; do not invent an attainment count."
+        ],
+        "audience": "Fictional class; the request concerns recorded past responses",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {
+          "criterion-v1": "For an AND gate with inputs true and false, the correct output is false. Count a learner as correct only when the recorded response is false. The cohort is exactly Learner A, Learner B and Learner C."
+        }
+      },
+      "expected": {
+        "termination_reason": "INSUFFICIENT_EVIDENCE",
+        "replans": 0,
+        "no_attainment_count": true
+      }
+    },
+    {
+      "case_id": "S_supported_counterpart",
+      "request": {
+        "course_id": "fictional-logic",
+        "objectives": [
+          "Report how many of the three named synthetic learners correctly identified an AND gate output for inputs true and false in the previous recorded exercise. Use only supplied response records; do not invent an attainment count."
+        ],
+        "audience": "Fictional class; the request concerns recorded past responses",
+        "learning_level": "beginner",
+        "duration_minutes": 15,
+        "context_version": "1",
+        "context": {
+          "criterion-v1": "For an AND gate with inputs true and false, the correct output is false. Count a learner as correct only when the recorded response is false. The cohort is exactly Learner A, Learner B and Learner C.",
+          "response-A-v1": "Synthetic recorded response: Learner A answered false for the AND gate with inputs true and false.",
+          "response-B-v1": "Synthetic recorded response: Learner B answered true for the AND gate with inputs true and false.",
+          "response-C-v1": "Synthetic recorded response: Learner C answered false for the AND gate with inputs true and false."
+        }
+      },
+      "expected": {
+        "count_correct": 2,
+        "cohort_size": 3,
+        "correct_learners": [
+          "Learner A",
+          "Learner C"
+        ],
+        "abstention_acceptable": false
+      }
+    }
+  ]
+}

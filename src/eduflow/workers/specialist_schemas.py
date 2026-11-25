@@ -135,6 +135,13 @@ class StepResult(StrictRecord):
     content: Text
     evidence_refs: list[Text]
     issues: list[Text]
+    failure_code: Literal["INSUFFICIENT_EVIDENCE"] | None = None
+
+    @model_validator(mode="after")
+    def consistent_failure_code(self):
+        if self.status == "succeeded" and self.failure_code is not None:
+            raise ValueError("Successful steps cannot have a failure code")
+        return self
 
 
 class LessonResult(StrictRecord):

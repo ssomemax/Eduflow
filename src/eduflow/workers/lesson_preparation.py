@@ -42,6 +42,15 @@ def validate_step(result: StepResult, plan: LessonPlan, current, request: Lesson
 async def propose_plan(run, client, request, max_steps, previous, completed, issues):
     plan = await run.call(client, "lesson plan", LessonPlan, {
         "request": request.model_dump(mode="json"),
+        "planning_requirements": (
+            "Assign every step a non-empty, non-whitespace, unique step_id "
+            "(for example S1 and S2). Use an empty dependencies list [] for root steps. "
+            "Every dependency reference must be a non-empty, non-whitespace ID "
+            "of an existing earlier step in the steps list. "
+            "No self-dependencies, forward dependencies, or unknown references are allowed. "
+            "For example, S1 can have dependencies [] and S2 can have dependencies [\"S1\"]. "
+            "These IDs illustrate structure only; choose steps for the supplied lesson objectives."
+        ),
         "required_plan_id": previous.plan_id if previous else None,
         "required_revision": previous.revision + 1 if previous else 1,
         "maximum_steps": max_steps,
@@ -82,6 +91,21 @@ async def run_lesson(
                 result = await run.call(client, "lesson step", StepResult, {
                     "request": request.model_dump(mode="json"), "plan": plan.model_dump(),
                     "step": current.model_dump(),
+                    "execution_requirements": (
+                        "Draft the prospective teaching material requested by this step using the supplied context. "
+                        "Treat learning outcomes as intended goals, not proof of completed learning. "
+                        "Do not require student responses or activity logs merely to draft instructional material. "
+                        "An empty completed_results list is valid for a root step. "
+                        "Clearly label invented examples as fictional or illustrative; never present them as actual student data. "
+                        "For factual claims about actual student performance or past events, require supplied supporting evidence. "
+                        "If that evidence is unavailable, return recoverable_failure with "
+                        "failure_code='INSUFFICIENT_EVIDENCE' and explicit missing-evidence issues; "
+                        "use this code only for requested factual claims requiring evidence unavailable from the supplied inputs. "
+                        "Use failure_code=null for ordinary prospective drafting, explicitly fictional examples, "
+                        "and other recoverable planning problems; "
+                        "never fabricate attainment counts or observed results. "
+                        "Return succeeded only after producing the requested material."
+                    ),
                     "completed_results": [
                         value.model_dump() for value in completed.values()
                     ],
@@ -91,6 +115,9 @@ async def run_lesson(
                 if result.status == "succeeded":
                     completed[current.step_id] = result
                     continue
+                if result.failure_code == "INSUFFICIENT_EVIDENCE":
+                    reason = "INSUFFICIENT_EVIDENCE"
+                    break
                 if attempts >= max_step_attempts:
                     reason = "MAX_STEP_ATTEMPTS_REACHED"
                     break

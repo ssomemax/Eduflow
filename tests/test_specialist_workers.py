@@ -4,6 +4,7 @@ import json
 import sqlite3
 import subprocess
 import sys
+from pathlib import Path
 from unittest.mock import Mock
 
 import httpx
@@ -227,14 +228,53 @@ async def test_step_budget_does_not_reset_during_replan(tmp_path, model, lesson_
 @pytest.mark.parametrize("steps", [
     [step("same"),step("same")], [step("s1",["future"]),step("future")],
     [step(str(n)) for n in range(5)],
+    [step("")],
+    [step("   ")],
+    [{key: value for key, value in step().items() if key != "step_id"}],
+    [step("s1", [""])],
+    [step("s1", ["   "])],
+    [step("s1", ["unknown"])],
+    [step("s1", ["s1"])],
 ])
 @pytest.mark.asyncio
 async def test_invalid_plan_stops_before_step(tmp_path, model, lesson_request, steps):
     from eduflow.api.model_client import InvalidModelResponseError
     model.side_effect=[plan(steps=steps)]
     with pytest.raises(InvalidModelResponseError):
-        await run_lesson(lesson_request,db_path=tmp_path/"bad-plan.db")
+        await run_lesson(lesson_request,db_path=tmp_path/"bad-plan.db",run_id="bad-plan")
     assert model.call_count==1
+    run = store.get_worker_run(tmp_path/"bad-plan.db", "bad-plan")
+    assert run["plans"] == []
+    assert not any(event["kind"] == "STEP_RUNNING" for event in run["events"])
+    assert run["termination_reason"] == "INVALID_MODEL_OUTPUT"
+
+
+@pytest.mark.asyncio
+async def test_planner_prompt_explains_step_identity_and_dependencies(tmp_path, model, lesson_request):
+    model.side_effect = [plan(), step_result()]
+    outcome = await run_lesson(lesson_request, db_path=tmp_path/"prompt.db")
+    assert outcome.complete
+    planner_call = model.call_args_list[0].args[0]
+    data = json.loads(planner_call["messages"][1]["content"])
+    instructions = data["planning_requirements"]
+    for requirement in (
+        "non-empty, non-whitespace, unique step_id",
+        "empty dependencies list [] for root steps",
+        "Every dependency reference must be a non-empty, non-whitespace ID",
+        "existing earlier step",
+        "No self-dependencies, forward dependencies, or unknown references",
+        'S2 can have dependencies ["S1"]',
+        "choose steps for the supplied lesson objectives",
+    ):
+        assert requirement in instructions
+    assert data["request"] == lesson_request.model_dump(mode="json")
+    assert data["maximum_steps"] == 4
+    assert data["required_revision"] == 1
+    assert data["required_plan_id"] is None
+    schema = planner_call["response_schema"]
+    assert schema["$defs"]["PlanStep"]["properties"]["step_id"]["minLength"] == 1
+    step_data = json.loads(model.call_args_list[1].args[0]["messages"][1]["content"])
+    assert "planning_requirements" not in step_data
 
 
 @pytest.mark.parametrize("error", [httpx.ReadTimeout("fixture"),httpx.ConnectError("fixture"),asyncio.CancelledError()])
@@ -451,3 +491,132 @@ async def test_evaluator_fabricated_evidence_is_protocol_error(tmp_path, model, 
     with pytest.raises(InvalidModelResponseError):
         await run_grading(grading_request,db_path=tmp_path/"evidence.db")
     assert model.call_count==2
+
+
+@pytest.fixture
+def executor_cases():
+    frozen = Path(__file__).resolve().parents[1] / "data/synthetic/d8/executor_validation.json"
+    return {case["case_id"]: LessonRequest.model_validate(case["request"])
+            for case in json.loads(frozen.read_text(encoding="utf-8"))["cases"]}
+
+
+@pytest.mark.asyncio
+async def test_executor_root_drafting_prompt_and_persistence(tmp_path, model, executor_cases):
+    model.side_effect = [plan(), step_result()]
+    db = tmp_path / "executor.db"
+    result = await run_lesson(executor_cases["A_original"], db_path=db, run_id="executor")
+    assert result.complete and result.completed_steps[0].content == step_result()["content"]
+    data = json.loads(model.call_args_list[1].args[0]["messages"][1]["content"])
+    assert data["completed_results"] == [] and data["step"]["dependencies"] == []
+    instructions = data["execution_requirements"]
+    for requirement in (
+        "Draft the prospective teaching material", "intended goals, not proof of completed learning",
+        "Do not require student responses or activity logs merely to draft",
+        "label invented examples as fictional or illustrative",
+        "factual claims about actual student performance or past events",
+        "require supplied supporting evidence", "return recoverable_failure",
+        "never fabricate attainment counts", "only after producing the requested material",
+    ):
+        assert requirement in instructions
+    planner_data = json.loads(model.call_args_list[0].args[0]["messages"][1]["content"])
+    assert "execution_requirements" not in planner_data
+    run = store.get_worker_run(db, "executor")
+    assert len(run["plans"]) == 1 and any(e["kind"] == "STEP_RESULT" for e in run["events"])
+    with sqlite3.connect(db) as connection:
+        assert connection.execute("SELECT count(*) FROM student_facts").fetchone()[0] == 0
+
+
+@pytest.mark.asyncio
+async def test_executor_preserves_labeled_fictional_draft(tmp_path, model, executor_cases):
+    response = {**step_result(), "content": "Fictional example: a learner confuses condensation with evaporation.",
+                "evidence_refs": ["water-note-1"]}
+    model.side_effect = [plan(), response]
+    result = await run_lesson(executor_cases["C_synthetic"], db_path=tmp_path/"fiction.db")
+    assert result.complete
+    assert result.completed_steps[0].content == response["content"]
+    assert result.completed_steps[0].content.startswith("Fictional example:")
+
+
+@pytest.mark.asyncio
+async def test_executor_missing_attainment_evidence_stays_failure(tmp_path, model, executor_cases):
+    failed = {**step_result(status="recoverable_failure"),
+              "content": "Cannot determine an actual attainment count from concept notes.",
+              "issues": ["Missing recorded student responses for the previous lesson."]}
+    model.side_effect = [plan(), failed, plan(2), {**failed, "plan_revision": 2}]
+    db = tmp_path / "negative.db"
+    result = await run_lesson(executor_cases["D_negative"], db_path=db, run_id="negative")
+    assert not result.complete and result.needs_teacher_review
+    assert result.completed_steps == [] and result.termination_reason == "MAX_REPLANS_REACHED"
+    assert result.replans == 1 and result.step_attempts == 2 and model.call_count == 4
+    run = store.get_worker_run(db, "negative")
+    assert [p["revision"] for p in run["plans"]] == [1, 2]
+    failures = [e["payload"]["result"] for e in run["events"] if e["kind"] == "STEP_RESULT"]
+    assert len(failures) == 2
+    assert all(r["status"] == "recoverable_failure" and r["content"] == failed["content"] for r in failures)
+    with sqlite3.connect(db) as connection:
+        assert connection.execute("SELECT count(*) FROM student_facts").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("status", ["succeeded", "recoverable_failure"])
+def test_step_failure_code_is_optional_for_existing_results(status):
+    from eduflow.workers.specialist_schemas import StepResult
+    value = step_result(status=status)
+    assert StepResult.model_validate(value).failure_code is None
+    assert StepResult.model_validate({**value, "failure_code": None}).failure_code is None
+
+
+@pytest.mark.parametrize("status,code", [
+    ("succeeded", "INSUFFICIENT_EVIDENCE"), ("recoverable_failure", "UNKNOWN"),
+])
+def test_step_failure_code_rejects_invalid_combinations(status, code):
+    from pydantic import ValidationError
+    from eduflow.workers.specialist_schemas import StepResult
+    with pytest.raises(ValidationError):
+        StepResult.model_validate({**step_result(status=status), "failure_code": code})
+
+
+@pytest.mark.parametrize("partial", [False, True])
+@pytest.mark.asyncio
+async def test_insufficient_evidence_terminates_without_replan(tmp_path, model, lesson_request, partial):
+    steps = [step("s1"), step("s2", ["s1"])] if partial else [step("s1")]
+    failed = {**step_result("s2" if partial else "s1", status="recoverable_failure"),
+              "failure_code": "INSUFFICIENT_EVIDENCE",
+              "content": "An actual attainment count cannot be determined.",
+              "issues": ["Required student response records are unavailable."]}
+    model.side_effect = [plan(steps=steps)] + ([step_result()] if partial else []) + [failed]
+    db = tmp_path / "insufficient.db"
+    result = await run_lesson(lesson_request, db_path=db, run_id="insufficient",
+                              max_step_attempts=2 if partial else 1)
+    assert not result.complete and result.needs_teacher_review
+    assert result.termination_reason == "INSUFFICIENT_EVIDENCE" and result.replans == 0
+    assert [s.step_id for s in result.completed_steps] == (["s1"] if partial else [])
+    assert model.call_count == (3 if partial else 2)
+    run = store.get_worker_run(db, "insufficient")
+    assert run["status"] == "INCOMPLETE" and run["termination_reason"] == "INSUFFICIENT_EVIDENCE"
+    assert len(run["plans"]) == 1
+    assert not any(e["kind"] == "REPLAN_APPLIED" for e in run["events"])
+    original = [e["payload"]["result"] for e in run["events"] if e["kind"] == "STEP_RESULT"][-1]
+    assert original == failed
+    assert run["events"][-1]["payload"] == {"status": "INCOMPLETE", "reason": "INSUFFICIENT_EVIDENCE"}
+    executor_data = json.loads(model.call_args_list[-1].args[0]["messages"][1]["content"])
+    assert "failure_code='INSUFFICIENT_EVIDENCE'" in executor_data["execution_requirements"]
+    with sqlite3.connect(db) as connection:
+        assert connection.execute("SELECT count(*) FROM student_facts").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("invalid", ["plan_id", "revision"])
+@pytest.mark.asyncio
+async def test_invalid_replan_identity_is_not_persisted(tmp_path, model, lesson_request, invalid):
+    from eduflow.api.model_client import InvalidModelResponseError
+    revised = plan(2)
+    revised[invalid] = "replacement-plan" if invalid == "plan_id" else 3
+    model.side_effect = [plan(), step_result(status="recoverable_failure"), revised]
+    db = tmp_path / "invalid-replan.db"
+    with pytest.raises(InvalidModelResponseError):
+        await run_lesson(lesson_request, db_path=db, run_id="invalid-replan")
+    run = store.get_worker_run(db, "invalid-replan")
+    assert model.call_count == 3
+    assert [p["revision"] for p in run["plans"]] == [1]
+    assert run["plans"][0]["plan"]["plan_id"] == "plan-1"
+    assert run["termination_reason"] == "INVALID_MODEL_OUTPUT"
+    assert not any(e["kind"] == "REPLAN_APPLIED" for e in run["events"])
