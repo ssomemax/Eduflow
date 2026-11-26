@@ -1,6 +1,6 @@
 """FastAPI entry point for the Day 01 chat exercise."""
 from .schemas import ChatResponse
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
 from pathlib import Path
 import os
@@ -10,9 +10,13 @@ from .model_client import usage_logger
 from .model_client import InvalidModelResponseError, validate_model_config
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from eduflow.approval.application import open_approval_application, reviewer_config
+from eduflow.orchestration.checkpointing import open_checkpointer
+from eduflow.orchestration.graph import build_graph
 from eduflow.retrieval.bge import BgeSmallEnEmbedder
 from eduflow.retrieval.index import IndexSettings, RetrievalError, retrieve_documents
 from eduflow.workers.qa import ToolExecutionError, run_qa
+from .approvals import router as approvals_router
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -39,7 +43,30 @@ async def lifespan(_app: FastAPI):
     usage_logger.addHandler(handler)
 
     try:
-        yield
+        async with AsyncExitStack() as resources:
+            checkpoint_path = os.environ.get("EDUFLOW_CHECKPOINT_DB")
+            business_path = Path(os.environ.get("EDUFLOW_BUSINESS_DB", "data/eduflow.db"))
+            reviewer = reviewer_config()
+            if reviewer is not None:
+                application = await resources.enter_async_context(open_approval_application(
+                    business_path=business_path, checkpoint_path=checkpoint_path, reviewer=reviewer,
+                    retrieve=getattr(_app.state, "document_retriever", None),
+                ))
+                _app.state.approval_application = application
+                _app.state.worker_graph = application.workflow.graph
+                resources.callback(delattr, _app.state, "approval_application")
+                resources.callback(delattr, _app.state, "worker_graph")
+            elif checkpoint_path:
+                saver = await resources.enter_async_context(
+                    open_checkpointer(checkpoint_path, business_path=business_path)
+                )
+                _app.state.worker_graph = build_graph(
+                    db_path=business_path,
+                    retrieve=getattr(_app.state, "document_retriever", None),
+                    checkpointer=saver,
+                )
+                resources.callback(delattr, _app.state, "worker_graph")
+            yield
     finally:
         if index_path:
             del _app.state.document_retriever
@@ -48,6 +75,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="EduFlow", lifespan=lifespan)
+app.include_router(approvals_router)
 
 
 class ChatRequest(BaseModel):

@@ -3,6 +3,10 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from .approval_domain import APPROVAL_DOMAIN_SCHEMA
+from .approval_schema import APPROVAL_SCHEMA
+from .completion_schema import COMPLETION_SCHEMA
+
 DatabasePath = str | Path
 
 
@@ -11,6 +15,7 @@ def initialize_database(db_path: DatabasePath) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
 
     with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("PRAGMA foreign_keys=ON")
         connection.executescript("""
             BEGIN;
 
@@ -72,8 +77,7 @@ def initialize_database(db_path: DatabasePath) -> None:
                 PRIMARY KEY (run_id, event_number)
             );
 
-            COMMIT;
-        """)
+        """ + APPROVAL_SCHEMA + APPROVAL_DOMAIN_SCHEMA + COMPLETION_SCHEMA + "COMMIT;")
 
 def save_message(
     db_path: DatabasePath,

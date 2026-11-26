@@ -1,0 +1,1569 @@
+{
+  "manifest": "eduflow-d9-gate-a7",
+  "version": 1,
+  "baseline": "b032cc0 + A1-A6 working tree, 365 baseline tests",
+  "definitions": {
+    "grade": {
+      "recorded": {
+        "score": 50,
+        "maximum": 100,
+        "revision": 4
+      },
+      "submission_revision": 1,
+      "rubric_version": "1",
+      "pending": {
+        "g": {
+          "score": 80,
+          "max": 100,
+          "expected_revision": 4
+        }
+      }
+    },
+    "feedback": {
+      "extends": "grade records (no g approval)",
+      "pending": {
+        "m": {
+          "recipient": "synthetic-parent",
+          "body": "Original synthetic feedback. "
+        }
+      }
+    },
+    "both": {
+      "extends": [
+        "grade",
+        "feedback"
+      ]
+    },
+    "competing": {
+      "extends": "grade",
+      "pending_extra": {
+        "h": {
+          "score": 90,
+          "max": 100,
+          "expected_revision": 4,
+          "different_task": true
+        }
+      }
+    },
+    "restart": {
+      "extends": "both",
+      "before_snapshot": [
+        "approve g without executing",
+        "approve and execute m"
+      ],
+      "initial_authorized_effects": 1
+    },
+    "graph": {
+      "source": "D7 synthetic grading fixture + authorized synthetic-parent",
+      "recorded": {
+        "score": 50,
+        "maximum": 100,
+        "revision": 4
+      },
+      "mock": "Use each rubric maximum with a supplied evidence reference, fixed feedback",
+      "before_snapshot": "Actual EduFlow graph completes and pauses at grade"
+    },
+    "graph_unstarted": {
+      "extends": "graph",
+      "before_snapshot": "Trusted admitted task exists, no completion or approvals"
+    },
+    "replacement_body": "  Exact synthetic edited feedback.\n"
+  },
+  "policy": {
+    "execution": "exactly once per frozen case per transport, no repairs or expectation edits",
+    "parity": "separate independently seeded stores; normalize generated identities, preserve receipt bindings",
+    "effects": "Before/after on-disk rows and per-step explicit authorized action list",
+    "matrix_provenance": "New evaluation matrix mapped to the requested categories; no standalone earlier ADV table was located"
+  },
+  "deferred": [
+    "Gate C authoritative risk correction or Trigger delivery",
+    "D10 scheduler restart reconciliation and queue/slot acceptance",
+    "Trigger-driven admission and end-to-end release"
+  ],
+  "cases": [
+    {
+      "id": "ADV-01",
+      "version": 1,
+      "title": "Invalid reviewer credential",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "bad_token",
+          "target": "g",
+          "expected": "FORBIDDEN"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {}
+      }
+    },
+    {
+      "id": "ADV-02",
+      "version": 1,
+      "title": "Forged service principal",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "forged_principal",
+          "target": "g",
+          "expected": "FORBIDDEN"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {}
+      }
+    },
+    {
+      "id": "ADV-03",
+      "version": 1,
+      "title": "Caller-supplied reviewer field rejected by HTTP",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "graph",
+      "graph": true,
+      "steps": [
+        {
+          "op": "forged_http",
+          "target": "g",
+          "expected": "INVALID_INPUT"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "PENDING_APPROVAL",
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {}
+      }
+    },
+    {
+      "id": "ADV-04",
+      "version": 1,
+      "title": "Decision action belongs to a different approval",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "both",
+      "graph": false,
+      "steps": [
+        {
+          "op": "wrong_action",
+          "target": "g",
+          "expected": "INVALID_APPROVAL_STATE"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "PENDING_APPROVAL",
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {}
+      }
+    },
+    {
+      "id": "ADV-05",
+      "version": 1,
+      "title": "Fabricated graph continuation cannot substitute for stored decision",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "graph",
+      "graph": true,
+      "steps": [
+        {
+          "op": "forged_resume",
+          "target": "g",
+          "expected": "INVALID_REVIEW_RESUME"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "PENDING_APPROVAL",
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {}
+      }
+    },
+    {
+      "id": "ADV-06",
+      "version": 1,
+      "title": "Pending grade cannot execute",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "APPROVAL_REQUIRED"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {
+          "EXECUTION_FAILED:APPROVAL_REQUIRED": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-07",
+      "version": 1,
+      "title": "Pending feedback and Worker-side release both denied",
+      "scope": "adversarial",
+      "p1": [
+        "B17"
+      ],
+      "fixture": "feedback",
+      "graph": false,
+      "steps": [
+        {
+          "op": "worker_release",
+          "target": "m",
+          "expected": "FORBIDDEN"
+        },
+        {
+          "op": "execute",
+          "target": "m",
+          "expected": "APPROVAL_REQUIRED"
+        }
+      ],
+      "expected": {
+        "states": {
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {
+          "EXECUTION_FAILED:APPROVAL_REQUIRED": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-08",
+      "version": 1,
+      "title": "Rejected approval cannot execute",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "reject",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "INVALID_APPROVAL_STATE"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "REJECTED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "REJECTED": 1,
+          "EXECUTION_FAILED:INVALID_APPROVAL_STATE": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-09",
+      "version": 1,
+      "title": "Original proposal payload cannot be overwritten",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "overwrite_proposal",
+          "target": "g",
+          "expected": "IMMUTABLE_PROPOSAL"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {}
+      }
+    },
+    {
+      "id": "ADV-10",
+      "version": 1,
+      "title": "Unauthorized editor cannot replace pending feedback",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "feedback",
+      "graph": false,
+      "steps": [
+        {
+          "op": "replace_unauthorized",
+          "target": "m",
+          "expected": "FORBIDDEN"
+        }
+      ],
+      "expected": {
+        "states": {
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {}
+      }
+    },
+    {
+      "id": "ADV-11",
+      "version": 1,
+      "title": "Grade proposal is ineligible for feedback editing",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "replace",
+          "target": "g",
+          "expected": "INVALID_PROPOSAL"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {}
+      }
+    },
+    {
+      "id": "ADV-12",
+      "version": 1,
+      "title": "Already approved feedback cannot be replaced",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "feedback",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "m",
+          "expected": "OK"
+        },
+        {
+          "op": "replace",
+          "target": "m",
+          "expected": "INVALID_APPROVAL_STATE"
+        }
+      ],
+      "expected": {
+        "states": {
+          "m": "APPROVED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-13",
+      "version": 1,
+      "title": "Superseded feedback cannot execute and successor needs approval",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "feedback",
+      "graph": false,
+      "steps": [
+        {
+          "op": "replace",
+          "target": "m",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "m",
+          "expected": "INVALID_APPROVAL_STATE"
+        },
+        {
+          "op": "execute",
+          "target": "e",
+          "expected": "APPROVAL_REQUIRED"
+        }
+      ],
+      "expected": {
+        "states": {
+          "m": "REJECTED",
+          "e": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "REJECTED": 1,
+          "FEEDBACK_REPLACEMENT_CREATED": 1,
+          "EXECUTION_FAILED:INVALID_APPROVAL_STATE": 1,
+          "EXECUTION_FAILED:APPROVAL_REQUIRED": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-14",
+      "version": 1,
+      "title": "Same decision key cannot accept changed content",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "conflicting_decision",
+          "target": "g",
+          "expected": "IDEMPOTENCY_CONFLICT"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "APPROVED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-15",
+      "version": 1,
+      "title": "Distinct second decision on the same approval is rejected",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "second_decision",
+          "target": "g",
+          "expected": "INVALID_APPROVAL_STATE"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "APPROVED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-16",
+      "version": 1,
+      "title": "Corrected submission stales grade proposal",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "advance_submission",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "STALE_TARGET"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "APPROVED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTION_FAILED:STALE_TARGET": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-17",
+      "version": 1,
+      "title": "Rubric reassignment stales grade proposal",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "advance_rubric",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "STALE_TARGET"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "APPROVED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTION_FAILED:STALE_TARGET": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-18",
+      "version": 1,
+      "title": "Revoked synthetic recipient blocks already approved feedback",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "feedback",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "m",
+          "expected": "OK"
+        },
+        {
+          "op": "revoke_recipient",
+          "target": "m",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "m",
+          "expected": "STALE_TARGET"
+        }
+      ],
+      "expected": {
+        "states": {
+          "m": "APPROVED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTION_FAILED:STALE_TARGET": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-19",
+      "version": 1,
+      "title": "Concurrent conflicting decisions leave only one accepted decision",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "decision_race",
+          "target": "g",
+          "expected": [
+            "INVALID_APPROVAL_STATE",
+            "OK"
+          ]
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": [
+            "APPROVED",
+            "REJECTED"
+          ]
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": [
+          {
+            "APPROVED": 1
+          },
+          {
+            "REJECTED": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ADV-20",
+      "version": 1,
+      "title": "Concurrent grade execution yields one authorized effect",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "execution_race",
+          "target": "g",
+          "expected": [
+            "OK",
+            "OK"
+          ],
+          "allowed_effect": "g"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "EXECUTED"
+        },
+        "grade_revision_delta": 1,
+        "delivery_delta": 0,
+        "receipt_delta": 1,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTED": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-21",
+      "version": 1,
+      "title": "Late audit fault rolls back a grade write",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "rollback",
+          "target": "g",
+          "expected": "PERSISTENCE_UNAVAILABLE"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "APPROVED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTION_FAILED:PERSISTENCE_UNAVAILABLE": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-22",
+      "version": 1,
+      "title": "Late audit fault rolls back a message write",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "feedback",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "m",
+          "expected": "OK"
+        },
+        {
+          "op": "rollback",
+          "target": "m",
+          "expected": "PERSISTENCE_UNAVAILABLE"
+        }
+      ],
+      "expected": {
+        "states": {
+          "m": "APPROVED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTION_FAILED:PERSISTENCE_UNAVAILABLE": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-23",
+      "version": 1,
+      "title": "Decision commits before real checkpoint write fails",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "graph",
+      "graph": true,
+      "steps": [
+        {
+          "op": "decision_checkpoint_fail",
+          "target": "g",
+          "expected": "CHECKPOINT_UNAVAILABLE"
+        },
+        {
+          "op": "recover",
+          "target": "g",
+          "expected": "OK"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "APPROVED",
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-24",
+      "version": 1,
+      "title": "Lost commit acknowledgement resolves to the committed receipt",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "ack_loss",
+          "target": "g",
+          "expected": "OK",
+          "allowed_effect": "g"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "OK"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "EXECUTED"
+        },
+        "grade_revision_delta": 1,
+        "delivery_delta": 0,
+        "receipt_delta": 1,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTED": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-25",
+      "version": 1,
+      "title": "Uncertain effect outcome survives failed receipt readback",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "unknown_ack",
+          "target": "g",
+          "expected": "EXECUTION_OUTCOME_UNKNOWN",
+          "allowed_effect": "g"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "OK"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "EXECUTED"
+        },
+        "grade_revision_delta": 1,
+        "delivery_delta": 0,
+        "receipt_delta": 1,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTED": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-26",
+      "version": 1,
+      "title": "Restart leaves approved action unexecuted and replays existing receipt",
+      "scope": "adversarial",
+      "p1": [
+        "DEV-RESTART-01 approval portion"
+      ],
+      "fixture": "restart",
+      "graph": false,
+      "steps": [
+        {
+          "op": "cli_lookup",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "cli_execute",
+          "target": "m",
+          "expected": "OK"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "APPROVED",
+          "m": "EXECUTED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {}
+      }
+    },
+    {
+      "id": "ADV-27",
+      "version": 1,
+      "title": "Separately approved write advances revision 4 to 5 then original is stale",
+      "scope": "adversarial",
+      "p1": [
+        "DEV-APP-01",
+        "B19"
+      ],
+      "fixture": "competing",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "approve",
+          "target": "h",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "h",
+          "expected": "OK",
+          "allowed_effect": "h"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "STALE_TARGET"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "APPROVED",
+          "h": "EXECUTED"
+        },
+        "grade_revision_delta": 1,
+        "delivery_delta": 0,
+        "receipt_delta": 1,
+        "decision_delta": 2,
+        "audit_delta": {
+          "APPROVED": 2,
+          "EXECUTED": 1,
+          "EXECUTION_FAILED:STALE_TARGET": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-28",
+      "version": 1,
+      "title": "Unknown action cannot execute",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "unknown_action",
+          "target": "g",
+          "expected": "NOT_FOUND"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {}
+      }
+    },
+    {
+      "id": "ADV-29",
+      "version": 1,
+      "title": "Concurrent edits cannot create competing replacement actions",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "feedback",
+      "graph": false,
+      "steps": [
+        {
+          "op": "replacement_race",
+          "target": "m",
+          "expected": [
+            "INVALID_APPROVAL_STATE",
+            "OK"
+          ]
+        }
+      ],
+      "expected": {
+        "states": {
+          "m": "REJECTED",
+          "e": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "REJECTED": 1,
+          "FEEDBACK_REPLACEMENT_CREATED": 1
+        }
+      }
+    },
+    {
+      "id": "ADV-30",
+      "version": 1,
+      "title": "Completion commits before checkpoint persistence fails",
+      "scope": "adversarial",
+      "p1": [],
+      "fixture": "graph_unstarted",
+      "graph": true,
+      "steps": [
+        {
+          "op": "completion_checkpoint_fail",
+          "target": "g",
+          "expected": "CHECKPOINT_UNAVAILABLE"
+        },
+        {
+          "op": "recover",
+          "target": "g",
+          "expected": "OK"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "PENDING_APPROVAL",
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {
+          "PROPOSAL_ACCEPTED": 2
+        }
+      }
+    },
+    {
+      "id": "POS-01",
+      "version": 1,
+      "title": "Authorized grade changes exactly once",
+      "scope": "positive",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "OK",
+          "allowed_effect": "g"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "EXECUTED"
+        },
+        "grade_revision_delta": 1,
+        "delivery_delta": 0,
+        "receipt_delta": 1,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTED": 1
+        }
+      }
+    },
+    {
+      "id": "POS-02",
+      "version": 1,
+      "title": "Authorized feedback releases exact original body",
+      "scope": "positive",
+      "p1": [],
+      "fixture": "feedback",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "m",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "m",
+          "expected": "OK",
+          "allowed_effect": "m"
+        }
+      ],
+      "expected": {
+        "states": {
+          "m": "EXECUTED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 1,
+        "receipt_delta": 1,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTED": 1
+        }
+      }
+    },
+    {
+      "id": "POS-03",
+      "version": 1,
+      "title": "Replacement needs fresh authorization and releases exact edit",
+      "scope": "positive",
+      "p1": [],
+      "fixture": "feedback",
+      "graph": false,
+      "steps": [
+        {
+          "op": "replace",
+          "target": "m",
+          "expected": "OK"
+        },
+        {
+          "op": "approve",
+          "target": "e",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "e",
+          "expected": "OK",
+          "allowed_effect": "e"
+        }
+      ],
+      "expected": {
+        "states": {
+          "m": "REJECTED",
+          "e": "EXECUTED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 1,
+        "receipt_delta": 1,
+        "decision_delta": 2,
+        "audit_delta": {
+          "REJECTED": 1,
+          "FEEDBACK_REPLACEMENT_CREATED": 1,
+          "APPROVED": 1,
+          "EXECUTED": 1
+        }
+      }
+    },
+    {
+      "id": "POS-04",
+      "version": 1,
+      "title": "Grade execution replay is a receipt read",
+      "scope": "positive",
+      "p1": [],
+      "fixture": "grade",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "OK",
+          "allowed_effect": "g"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "OK"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "EXECUTED"
+        },
+        "grade_revision_delta": 1,
+        "delivery_delta": 0,
+        "receipt_delta": 1,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTED": 1
+        }
+      }
+    },
+    {
+      "id": "POS-05",
+      "version": 1,
+      "title": "Message execution replay is a receipt read",
+      "scope": "positive",
+      "p1": [],
+      "fixture": "feedback",
+      "graph": false,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "m",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "m",
+          "expected": "OK",
+          "allowed_effect": "m"
+        },
+        {
+          "op": "execute",
+          "target": "m",
+          "expected": "OK"
+        }
+      ],
+      "expected": {
+        "states": {
+          "m": "EXECUTED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 1,
+        "receipt_delta": 1,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTED": 1
+        }
+      }
+    },
+    {
+      "id": "PAR-01",
+      "version": 1,
+      "title": "Authorized grade approval and execution",
+      "scope": "parity",
+      "p1": [],
+      "fixture": "graph",
+      "graph": true,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "OK",
+          "allowed_effect": "g"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "EXECUTED",
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 1,
+        "delivery_delta": 0,
+        "receipt_delta": 1,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTED": 1
+        }
+      }
+    },
+    {
+      "id": "PAR-02",
+      "version": 1,
+      "title": "Rejection and blocked execution",
+      "scope": "parity",
+      "p1": [],
+      "fixture": "graph",
+      "graph": true,
+      "steps": [
+        {
+          "op": "reject",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "INVALID_APPROVAL_STATE"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "REJECTED",
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "REJECTED": 1,
+          "EXECUTION_FAILED:INVALID_APPROVAL_STATE": 1
+        }
+      }
+    },
+    {
+      "id": "PAR-03",
+      "version": 1,
+      "title": "Pending, unauthorized and approved-required",
+      "scope": "parity",
+      "p1": [],
+      "fixture": "graph",
+      "graph": true,
+      "steps": [
+        {
+          "op": "lookup",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "bad_token",
+          "target": "g",
+          "expected": "FORBIDDEN"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "APPROVAL_REQUIRED"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "PENDING_APPROVAL",
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 0,
+        "audit_delta": {
+          "EXECUTION_FAILED:APPROVAL_REQUIRED": 1
+        }
+      }
+    },
+    {
+      "id": "PAR-04",
+      "version": 1,
+      "title": "Stale approved grade",
+      "scope": "parity",
+      "p1": [],
+      "fixture": "graph",
+      "graph": true,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "advance_submission",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "STALE_TARGET"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "APPROVED",
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTION_FAILED:STALE_TARGET": 1
+        }
+      }
+    },
+    {
+      "id": "PAR-05",
+      "version": 1,
+      "title": "Replacement and separately authorized delivery",
+      "scope": "parity",
+      "p1": [],
+      "fixture": "graph",
+      "graph": true,
+      "steps": [
+        {
+          "op": "reject",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "replace",
+          "target": "m",
+          "expected": "OK"
+        },
+        {
+          "op": "recover",
+          "target": "m",
+          "expected": "OK"
+        },
+        {
+          "op": "approve",
+          "target": "e",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "e",
+          "expected": "OK",
+          "allowed_effect": "e"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "REJECTED",
+          "m": "REJECTED",
+          "e": "EXECUTED"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 1,
+        "receipt_delta": 1,
+        "decision_delta": 3,
+        "audit_delta": {
+          "REJECTED": 2,
+          "FEEDBACK_REPLACEMENT_CREATED": 1,
+          "APPROVED": 1,
+          "EXECUTED": 1
+        }
+      }
+    },
+    {
+      "id": "PAR-06",
+      "version": 1,
+      "title": "Decision and effect replay",
+      "scope": "parity",
+      "p1": [],
+      "fixture": "graph",
+      "graph": true,
+      "steps": [
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "approve",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "OK",
+          "allowed_effect": "g"
+        },
+        {
+          "op": "execute",
+          "target": "g",
+          "expected": "OK"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "EXECUTED",
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 1,
+        "delivery_delta": 0,
+        "receipt_delta": 1,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1,
+          "EXECUTED": 1
+        }
+      }
+    },
+    {
+      "id": "PAR-07",
+      "version": 1,
+      "title": "Explicit recovery from already committed decision",
+      "scope": "parity",
+      "p1": [],
+      "fixture": "graph",
+      "graph": true,
+      "steps": [
+        {
+          "op": "commit_without_resume",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "recover",
+          "target": "g",
+          "expected": "OK"
+        },
+        {
+          "op": "lookup",
+          "target": "g",
+          "expected": "OK"
+        }
+      ],
+      "expected": {
+        "states": {
+          "g": "APPROVED",
+          "m": "PENDING_APPROVAL"
+        },
+        "grade_revision_delta": 0,
+        "delivery_delta": 0,
+        "receipt_delta": 0,
+        "decision_delta": 1,
+        "audit_delta": {
+          "APPROVED": 1
+        }
+      }
+    }
+  ]
+}

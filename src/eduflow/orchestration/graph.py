@@ -5,16 +5,20 @@ from uuid import uuid4
 
 import httpx
 from langgraph.errors import GraphRecursionError, NodeCancelledError
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
 from eduflow.api.model_client import InvalidModelResponseError
 from eduflow.api.schemas import ChatResponse
+from eduflow.approval.errors import ApprovalServiceError
 from eduflow.router.routing import classify_request, dispatch, route_request
 from eduflow.storage.sqlite_store import WorkerPersistenceError
 from eduflow.workers import grading, lesson_preparation, qa
 from eduflow.workers.evidence_gate import EvidenceAuthority, EvidenceAuthorityError
 from eduflow.workers.specialist_schemas import GradingOutcome, LessonResult
+from .completion import CompletionService
+from .review import ReviewLedger, ReviewResumeContext
 from .schemas import (
     GraphRequest, GraphResponse, GraphState, SafeGraphError, TaskSnapshot, WorkerResult,
 )
@@ -91,9 +95,47 @@ def aggregate_results(state):
 def build_graph(
     *, db_path: str | Path, retrieve=None, router=classify_request,
     evidence_authority: EvidenceAuthority | None = None,
+    checkpointer: BaseCheckpointSaver | None = None,
+    completion: CompletionService | None = None,
 ):
     """Compile reusable topology. All execution state arrives per invocation."""
     database = Path(db_path)
+    if completion is not None and (
+        checkpointer is None or Path(completion.approvals.db_path).resolve() != database.resolve()
+    ):
+        raise ValueError("Review requires a checkpointer and the same Worker business ledger")
+    if completion is not None:
+        if evidence_authority is not None and evidence_authority is not completion.evidence_authority:
+            raise ValueError("Worker execution and completion must share the same EvidenceAuthority")
+        evidence_authority = completion.evidence_authority
+
+    def router_node(state):
+        routed = route_request(state, router)
+        if completion is not None:
+            routed["tasks"], routed["review_correlation_id"] = completion.bind(
+                state["review_thread_id"], routed["tasks"],
+            )
+        return routed
+
+    def complete_node(state):
+        results = []
+        scope = {"thread_id": state["review_thread_id"], "correlation_id": state["review_correlation_id"]}
+        for result in state["ordered_results"]:
+            try:
+                result = completion.complete(result, **scope)
+            except ApprovalServiceError as error:
+                if error.code not in {"INVALID_WORKER_RESULT", "INVALID_PROPOSAL", "STALE_TARGET"}:
+                    raise
+                # The rejected candidate transaction already rolled back. The
+                # application can persist a separate safe terminal failure.
+                result = result.model_copy(update={
+                    "status": "FAILED", "output": None,
+                    "error": SafeGraphError(code="INVALID_WORKER_RESULT",
+                                            message="Worker result or proposal was not accepted"),
+                })
+                result = completion.complete(result, **scope)
+            results.append(result)
+        return {"ordered_results": results}
 
     async def qa_node(state):
         task = state["tasks"][0]
@@ -159,8 +201,8 @@ def build_graph(
             clarification=state["route"].reason,
         )]}
 
-    builder = StateGraph(GraphState)
-    builder.add_node("router", lambda state: route_request(state, router))
+    builder = StateGraph(GraphState, context_schema=ReviewResumeContext if completion is not None else None)
+    builder.add_node("router", router_node)
     builder.add_node("qa", qa_node)
     builder.add_node("grading", grading_node)
     builder.add_node("lesson", lesson_node)
@@ -170,11 +212,27 @@ def build_graph(
     builder.add_conditional_edges("router", dispatch, ["qa", "grading", "lesson", "fallback"])
     for name in ("qa", "grading", "lesson", "fallback"):
         builder.add_edge(name, "aggregate")
-    builder.add_edge("aggregate", END)
-    return builder.compile()
+    if completion is None:
+        builder.add_edge("aggregate", END)
+    else:
+        review = ReviewLedger(completion)
+        builder.add_node("complete", complete_node)
+        builder.add_node("pick_review", review.pick)
+        builder.add_node("review", review.pause)
+        builder.add_edge("aggregate", "complete")
+        builder.add_edge("complete", "pick_review")
+        builder.add_conditional_edges(
+            "pick_review", lambda state: "review" if state["review_subject"] is not None else END,
+            ["review", END],
+        )
+        builder.add_edge("review", "pick_review")
+    return builder.compile(checkpointer=checkpointer)
 
 
-async def invoke_graph(graph, request, *, recursion_limit: int = 16, max_concurrency: int = 3):
+async def invoke_graph(
+    graph, request, *, recursion_limit: int = 16, max_concurrency: int = 3,
+    thread_id: str | None = None,
+):
     """Validate input and run one isolated graph invocation with tracing disabled."""
     request = GraphRequest.model_validate(request).model_copy(deep=True)
     for value, name in ((recursion_limit, "recursion_limit"), (max_concurrency, "max_concurrency")):
@@ -184,12 +242,16 @@ async def invoke_graph(graph, request, *, recursion_limit: int = 16, max_concurr
         "request": request, "request_id": request.request_id,
         "invocation_id": str(uuid4()), "results": [],
     }
+    config = {"recursion_limit": recursion_limit, "max_concurrency": max_concurrency, "callbacks": []}
+    if thread_id is not None:
+        if not isinstance(thread_id, str) or not thread_id.strip():
+            raise ValueError("thread_id must be a nonblank string")
+        config["configurable"] = {"thread_id": thread_id}
+    elif getattr(graph, "checkpointer", None) is not None:
+        raise ValueError("A checkpointed graph requires a thread_id")
     try:
         with tracing_context(enabled=False):
-            final = await graph.ainvoke(initial, config={
-                "recursion_limit": recursion_limit, "max_concurrency": max_concurrency,
-                "callbacks": [],
-            })
+            final = await graph.ainvoke(initial, config=config)
     except NodeCancelledError as error:
         if isinstance(error.__cause__, asyncio.CancelledError):
             raise error.__cause__ from None

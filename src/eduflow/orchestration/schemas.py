@@ -96,3 +96,7 @@ class GraphState(TypedDict, total=False):
     tasks: list[TaskSnapshot]
     results: Annotated[list[WorkerResult], operator.add]
     ordered_results: list[WorkerResult]
+    review_thread_id: str
+    review_correlation_id: str
+    review_subject: dict | None
+    review_receipts: dict[str, str]
