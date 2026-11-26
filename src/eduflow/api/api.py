@@ -4,6 +4,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
 from pathlib import Path
 import os
+from secrets import compare_digest
 import httpx
 import logging
 from .model_client import usage_logger
@@ -15,8 +16,11 @@ from eduflow.orchestration.checkpointing import open_checkpointer
 from eduflow.orchestration.graph import build_graph
 from eduflow.retrieval.bge import BgeSmallEnEmbedder
 from eduflow.retrieval.index import IndexSettings, RetrievalError, retrieve_documents
+from eduflow.triggers.application import event_source_config, open_trigger_application
+from eduflow.triggers.errors import TriggerError
 from eduflow.workers.qa import ToolExecutionError, run_qa
 from .approvals import router as approvals_router
+from .triggers import router as triggers_router
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -47,6 +51,13 @@ async def lifespan(_app: FastAPI):
             checkpoint_path = os.environ.get("EDUFLOW_CHECKPOINT_DB")
             business_path = Path(os.environ.get("EDUFLOW_BUSINESS_DB", "data/eduflow.db"))
             reviewer = reviewer_config()
+            event_source = event_source_config()
+            if (
+                reviewer is not None
+                and event_source is not None
+                and compare_digest(reviewer.token.encode("utf-8"), event_source.token.encode("utf-8"))
+            ):
+                raise TriggerError("PERSISTENCE_UNAVAILABLE")
             if reviewer is not None:
                 application = await resources.enter_async_context(open_approval_application(
                     business_path=business_path, checkpoint_path=checkpoint_path, reviewer=reviewer,
@@ -55,6 +66,22 @@ async def lifespan(_app: FastAPI):
                 _app.state.approval_application = application
                 _app.state.worker_graph = application.workflow.graph
                 resources.callback(delattr, _app.state, "approval_application")
+                resources.callback(delattr, _app.state, "worker_graph")
+                if event_source is not None:
+                    trigger_app = await resources.enter_async_context(open_trigger_application(
+                        business_path=business_path, checkpoint_path=checkpoint_path,
+                        event_source=event_source, workflow=application.workflow,
+                    ))
+                    _app.state.trigger_application = trigger_app
+                    resources.callback(delattr, _app.state, "trigger_application")
+            elif event_source is not None:
+                trigger_app = await resources.enter_async_context(open_trigger_application(
+                    business_path=business_path, checkpoint_path=checkpoint_path,
+                    event_source=event_source, retrieve=getattr(_app.state, "document_retriever", None),
+                ))
+                _app.state.trigger_application = trigger_app
+                _app.state.worker_graph = trigger_app.dispatcher.workflow.graph
+                resources.callback(delattr, _app.state, "trigger_application")
                 resources.callback(delattr, _app.state, "worker_graph")
             elif checkpoint_path:
                 saver = await resources.enter_async_context(
@@ -76,6 +103,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="EduFlow", lifespan=lifespan)
 app.include_router(approvals_router)
+app.include_router(triggers_router)
 
 
 class ChatRequest(BaseModel):

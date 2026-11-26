@@ -32,17 +32,18 @@ def _scope(req: GradingRequest):
 
 def _validate_grading_source(conn, req):
     source = conn.execute("""
-        SELECT s.*, r.maximum_score FROM approval_current_submissions AS s
+        SELECT s.student_id, s.course_id, s.assignment_id, s.submission_revision,
+               s.rubric_id, s.rubric_version, r.maximum_score
+        FROM approval_current_submissions AS s
         JOIN approval_rubric_versions AS r
           ON (r.rubric_id,r.rubric_version,r.course_id,r.assignment_id)
            = (s.rubric_id,s.rubric_version,s.course_id,s.assignment_id)
         WHERE s.submission_id=?
     """, (req.submission_id,)).fetchone()
     maximum = float(sum(Decimal(str(criterion.maximum)) for criterion in req.rubric.criteria))
-    if source is None or (
-        source["student_id"], source["course_id"], source["assignment_id"], source["submission_revision"],
-        source["rubric_id"], source["rubric_version"], source["maximum_score"],
-    ) != (*_scope(req), req.submission_revision, req.rubric.rubric_id, req.rubric.version, maximum):
+    if source is None or tuple(source) != (
+        *_scope(req), req.submission_revision, req.rubric.rubric_id, req.rubric.version, maximum,
+    ):
         raise ApprovalServiceError("INVALID_TASK_SPEC")
 
 
@@ -109,6 +110,16 @@ class CompletionService:
         recipient: MessageTarget | None = None,
     ) -> None:
         """Trusted synthetic fixture seam, with no request or Worker-output access."""
+        with self.approvals._write() as conn:
+            self.stage_task_snapshot(conn, task, thread_id=thread_id, correlation_id=correlation_id, recipient=recipient)
+
+    def stage_task_snapshot(
+        self, conn: sqlite3.Connection, task: TaskSnapshot, *, thread_id: str, correlation_id: str,
+        recipient: MessageTarget | None = None,
+    ) -> None:
+        """Persist a trusted input and capture the grade precondition in the caller's write transaction."""
+        if not conn.in_transaction:
+            raise RuntimeError("Staging a completion snapshot requires an active write transaction")
         try:
             task = TaskSnapshot.model_validate(task.model_dump())
             for value in (task.task_id, task.request_id, thread_id, correlation_id):
@@ -120,32 +131,31 @@ class CompletionService:
             recipient is not None and task.worker_type != "ASSIGNMENT_GRADING"
         ):
             raise ApprovalServiceError("INVALID_TASK_SPEC")
-        with self.approvals._write() as conn:
-            if conn.execute("SELECT 1 FROM admitted_completion_tasks WHERE thread_id=? AND started=1",
-                            (thread_id,)).fetchone():
-                raise ApprovalServiceError("INVALID_TASK_SPEC")
-            revision = None
-            if isinstance(task.input, GradingRequest):
-                _validate_grading_source(conn, task.input)
-                grade = conn.execute("""
-                    SELECT grade_revision FROM recorded_grades
-                    WHERE (student_id,course_id,assignment_id) = (?, ?, ?)
-                """, _scope(task.input)).fetchone()
-                revision = grade["grade_revision"] if grade else None
-            if recipient is not None and (
-                (recipient.student_id, recipient.course_id) != _scope(task.input)[:2]
-                or not conn.execute("""
-                    SELECT 1 FROM approved_synthetic_recipients WHERE
-                    (student_id,course_id,recipient_id,recipient_kind) = (?, ?, ?, ?)
-                """, (recipient.student_id, recipient.course_id, recipient.recipient_id, recipient.recipient_kind)).fetchone()
-            ):
-                raise ApprovalServiceError("INVALID_TASK_SPEC")
-            conn.execute("""
-                INSERT INTO admitted_completion_tasks
-                  (task_id,thread_id,correlation_id,position,task_json,recipient_json,expected_grade_revision)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (task.task_id, thread_id, correlation_id, task.position, _encode(task),
-                  _encode(recipient) if recipient else None, revision))
+        if conn.execute("SELECT 1 FROM admitted_completion_tasks WHERE thread_id=? AND started=1",
+                        (thread_id,)).fetchone():
+            raise ApprovalServiceError("INVALID_TASK_SPEC")
+        revision = None
+        if isinstance(task.input, GradingRequest):
+            _validate_grading_source(conn, task.input)
+            grade = conn.execute("""
+                SELECT grade_revision FROM recorded_grades
+                WHERE (student_id,course_id,assignment_id) = (?, ?, ?)
+            """, _scope(task.input)).fetchone()
+            revision = grade[0] if grade else None
+        if recipient is not None and (
+            (recipient.student_id, recipient.course_id) != _scope(task.input)[:2]
+            or not conn.execute("""
+                SELECT 1 FROM approved_synthetic_recipients WHERE
+                (student_id,course_id,recipient_id,recipient_kind) = (?, ?, ?, ?)
+            """, (recipient.student_id, recipient.course_id, recipient.recipient_id, recipient.recipient_kind)).fetchone()
+        ):
+            raise ApprovalServiceError("INVALID_TASK_SPEC")
+        conn.execute("""
+            INSERT INTO admitted_completion_tasks
+              (task_id,thread_id,correlation_id,position,task_json,recipient_json,expected_grade_revision)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (task.task_id, thread_id, correlation_id, task.position, _encode(task),
+              _encode(recipient) if recipient else None, revision))
 
     def claim(self, thread_id: str, request_id: str) -> None:
         """Claim once before dispatch. Recovery never changes this marker."""
