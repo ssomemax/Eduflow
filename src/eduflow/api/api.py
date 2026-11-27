@@ -17,10 +17,12 @@ from eduflow.orchestration.graph import build_graph
 from eduflow.orchestration.scheduler import AsyncOrchestrator
 from eduflow.retrieval.bge import BgeSmallEnEmbedder
 from eduflow.retrieval.index import IndexSettings, RetrievalError, retrieve_documents
+from eduflow.router.application import InteractiveApplication, OperatorConfig, operator_config
 from eduflow.triggers.application import event_source_config, open_trigger_application
 from eduflow.triggers.errors import TriggerError
 from eduflow.workers.qa import ToolExecutionError, run_qa
 from .approvals import router as approvals_router
+from .requests import router as requests_router
 from .triggers import router as triggers_router
 
 @asynccontextmanager
@@ -53,10 +55,17 @@ async def lifespan(_app: FastAPI):
             business_path = Path(os.environ.get("EDUFLOW_BUSINESS_DB", "data/eduflow.db"))
             reviewer = reviewer_config()
             event_source = event_source_config()
+            operator = operator_config()
             if (
                 reviewer is not None
                 and event_source is not None
                 and compare_digest(reviewer.token.encode("utf-8"), event_source.token.encode("utf-8"))
+            ):
+                raise TriggerError("PERSISTENCE_UNAVAILABLE")
+            if (
+                operator is not None
+                and event_source is not None
+                and compare_digest(operator.token.encode("utf-8"), event_source.token.encode("utf-8"))
             ):
                 raise TriggerError("PERSISTENCE_UNAVAILABLE")
             if reviewer is not None:
@@ -84,6 +93,65 @@ async def lifespan(_app: FastAPI):
                     ))
                     _app.state.trigger_application = trigger_app
                     resources.callback(delattr, _app.state, "trigger_application")
+                interactive_operator = (
+                    operator
+                    if operator is not None
+                    else OperatorConfig(actor_id=reviewer.reviewer_id, token=reviewer.token)
+                )
+                _app.state.interactive_application = InteractiveApplication(
+                    business_path,
+                    orchestrator=orchestrator,
+                    operator=interactive_operator,
+                    completion=application.workflow.completion,
+                    workflow=application.workflow,
+                )
+                resources.callback(delattr, _app.state, "interactive_application")
+                await orchestrator.start()
+                _app.state.orchestrator = orchestrator
+                resources.callback(delattr, _app.state, "orchestrator")
+                resources.push_async_callback(orchestrator.shutdown)
+            elif operator is not None:
+                orchestrator = AsyncOrchestrator(
+                    business_path,
+                    retrieve=getattr(_app.state, "document_retriever", None),
+                )
+                resources.callback(orchestrator.release_owner_lock)
+                if event_source is not None:
+                    trigger_app = await resources.enter_async_context(open_trigger_application(
+                        business_path=business_path, checkpoint_path=checkpoint_path,
+                        event_source=event_source, retrieve=getattr(_app.state, "document_retriever", None),
+                        orchestrator=orchestrator,
+                    ))
+                    orchestrator.completion = trigger_app.dispatcher.workflow.completion
+                    orchestrator.evidence_authority = trigger_app.dispatcher.workflow.completion.evidence_authority
+                    _app.state.trigger_application = trigger_app
+                    _app.state.worker_graph = trigger_app.dispatcher.workflow.graph
+                    resources.callback(delattr, _app.state, "trigger_application")
+                    resources.callback(delattr, _app.state, "worker_graph")
+                elif checkpoint_path:
+                    saver = await resources.enter_async_context(
+                        open_checkpointer(checkpoint_path, business_path=business_path)
+                    )
+                    _app.state.worker_graph = build_graph(
+                        db_path=business_path,
+                        retrieve=getattr(_app.state, "document_retriever", None),
+                        checkpointer=saver,
+                        orchestrator=orchestrator,
+                    )
+                    resources.callback(delattr, _app.state, "worker_graph")
+                else:
+                    _app.state.worker_graph = build_graph(
+                        db_path=business_path,
+                        retrieve=getattr(_app.state, "document_retriever", None),
+                        orchestrator=orchestrator,
+                    )
+                    resources.callback(delattr, _app.state, "worker_graph")
+                _app.state.interactive_application = InteractiveApplication(
+                    business_path,
+                    orchestrator=orchestrator,
+                    operator=operator,
+                )
+                resources.callback(delattr, _app.state, "interactive_application")
                 await orchestrator.start()
                 _app.state.orchestrator = orchestrator
                 resources.callback(delattr, _app.state, "orchestrator")
@@ -139,6 +207,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="EduFlow", lifespan=lifespan)
 app.include_router(approvals_router)
+app.include_router(requests_router)
 app.include_router(triggers_router)
 
 

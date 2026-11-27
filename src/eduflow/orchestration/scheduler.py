@@ -698,6 +698,137 @@ class AsyncOrchestrator:
                 )
             return payload, future
 
+    async def admit_batch(
+        self,
+        writer_fn: Callable[
+            ...,
+            tuple[
+                Any,
+                list[
+                    tuple[
+                        TaskSpec,
+                        CompletionContext | None,
+                        Callable[[ScheduledTaskRecord], Awaitable[None]] | None,
+                    ]
+                ],
+            ],
+        ],
+        *,
+        max_new_tasks: int = 10,
+        recover_fn: Callable[[sqlite3.Connection], tuple[Any, list[Any]] | None] | None = None,
+    ) -> tuple[Any, list[asyncio.Future[ScheduledTaskRecord]]]:
+        """Atomically persist an interactive request and zero or more QUEUED tasks under capacity limits."""
+        if max_new_tasks < 0:
+            raise ValueError("max_new_tasks must be non-negative")
+        await self._ensure_started()
+        async with self._admission_lock:
+            is_open = self._state == "OPEN"
+            available_capacity = (
+                max(0, self.config.max_queued - (self._pending_reservations + len(self._queue)))
+                if is_open
+                else 0
+            )
+            reserved = min(available_capacity, max_new_tasks)
+            if reserved:
+                self._pending_reservations += reserved
+
+            def run_tx():
+                commit_attempted = False
+                inserted_ids: set[str] = set()
+
+                def insert_task_in_tx(conn: sqlite3.Connection, spec: TaskSpec) -> None:
+                    if not isinstance(spec, TaskSpec):
+                        raise SchedulerError("INVALID_TASK_SPEC")
+                    if not is_open:
+                        raise SchedulerError("SCHEDULER_UNAVAILABLE")
+                    if len(inserted_ids) + 1 > available_capacity:
+                        raise SchedulerError("QUEUE_FULL")
+                    created_at = spec.created_at.isoformat() if spec.created_at is not None else _now_iso()
+                    self._insert_queued_in_tx(conn, spec, created_at)
+                    inserted_ids.add(spec.task_id)
+
+                try:
+                    with closing(self._connect()) as conn:
+                        conn.execute("BEGIN IMMEDIATE")
+                        try:
+                            payload, items = writer_fn(
+                                conn,
+                                is_open=is_open,
+                                available_capacity=available_capacity,
+                                insert_task=insert_task_in_tx,
+                            )
+                            if len(items) > max_new_tasks:
+                                raise SchedulerError("INVALID_TASK_SPEC")
+                            if items:
+                                if not is_open:
+                                    raise SchedulerError("SCHEDULER_UNAVAILABLE")
+                                if len(items) > available_capacity:
+                                    raise SchedulerError("QUEUE_FULL")
+                                for spec, _, _ in items:
+                                    if not isinstance(spec, TaskSpec):
+                                        raise SchedulerError("INVALID_TASK_SPEC")
+                                    if spec.task_id not in inserted_ids:
+                                        created_at = (
+                                            spec.created_at.isoformat()
+                                            if spec.created_at is not None
+                                            else _now_iso()
+                                        )
+                                        self._insert_queued_in_tx(conn, spec, created_at)
+                                        inserted_ids.add(spec.task_id)
+                            commit_attempted = True
+                            self._commit_admission(conn)
+                            return payload, items
+                        except Exception:
+                            if conn.in_transaction:
+                                conn.rollback()
+                            raise
+                except sqlite3.Error:
+                    if not commit_attempted:
+                        raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=False) from None
+                    if recover_fn is not None:
+                        try:
+                            with closing(self._connect()) as conn:
+                                recovered = recover_fn(conn)
+                        except sqlite3.Error:
+                            raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=True) from None
+                        if recovered is not None:
+                            return recovered
+                        raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=False) from None
+                    raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=True) from None
+
+            try:
+                payload, items = await asyncio.to_thread(run_tx)
+            except SchedulerError as error:
+                if reserved:
+                    self._pending_reservations -= reserved
+                if error.outcome_unknown:
+                    self._state = "CLOSED"
+                raise
+            except Exception:
+                if reserved:
+                    self._pending_reservations -= reserved
+                raise
+
+            if reserved:
+                self._pending_reservations -= reserved
+
+            futures: list[asyncio.Future[ScheduledTaskRecord]] = []
+            for spec, completion_context, post_complete in items:
+                futures.append(
+                    self._enqueue_and_pump(
+                        spec,
+                        completion_context=completion_context,
+                        post_complete=post_complete,
+                    )
+                )
+            return payload, futures
+
+    async def drain_post_complete(self) -> None:
+        """Await any scheduled post-completion callbacks such as review checkpoint initialization."""
+        while self._post_complete_tasks:
+            hooks = list(self._post_complete_tasks)
+            await asyncio.gather(*hooks, return_exceptions=True)
+
     def _schedule_post_complete(
         self,
         entry: _QueuedEntry,

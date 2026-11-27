@@ -6,6 +6,7 @@ from pathlib import Path
 from .approval_domain import APPROVAL_DOMAIN_SCHEMA
 from .approval_schema import APPROVAL_SCHEMA
 from .completion_schema import COMPLETION_SCHEMA
+from .request_schema import REQUEST_SCHEMA
 from .risk_schema import RISK_SCHEMA
 from .scheduler_schema import SCHEDULER_SCHEMA
 from .trigger_schema import TRIGGER_SCHEMA
@@ -80,7 +81,7 @@ def initialize_database(db_path: DatabasePath) -> None:
                 PRIMARY KEY (run_id, event_number)
             );
 
-        """ + APPROVAL_SCHEMA + APPROVAL_DOMAIN_SCHEMA + COMPLETION_SCHEMA + TRIGGER_SCHEMA + RISK_SCHEMA + SCHEDULER_SCHEMA + "COMMIT;")
+        """ + APPROVAL_SCHEMA + APPROVAL_DOMAIN_SCHEMA + COMPLETION_SCHEMA + TRIGGER_SCHEMA + RISK_SCHEMA + SCHEDULER_SCHEMA + REQUEST_SCHEMA + "COMMIT;")
 
 def save_message(
     db_path: DatabasePath,
