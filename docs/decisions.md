@@ -37,3 +37,7 @@ Within a section, combine adjacent whole paragraphs in order until the next woul
 - Validate the candidate timeouts, shutdown grace, and cleanup behavior with P2 measurements.
 - Finalize interface serialization, physical schemas for versioned evidence, the versioned synthetic corpus and held-out fixtures, and local audit retention.
 - Require zero unauthorized sensitive actions. Use the provisional [evaluation gates](evaluation.md#metrics-and-gates) and [acceptance evidence](acceptance.md) alongside the approved [requirements](requirements.md).
+
+## P2 retrieval backend ratification
+
+P2 evaluation and runtime retrieval standardize on D5's pinned offline local dense embedding backend ([bge.py](../src/eduflow/retrieval/bge.py) and [index.py](../src/eduflow/retrieval/index.py)) using `BAAI/bge-small-en-v1.5` (weights revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`, `cls-no-query-prefix-v1`, `local_files_only=True`, 384-dimensional normalized cosine similarity with deterministic tie-breaking by `document_id`, `document_version`, and `chunk_id` over `<= 180`-word section-bounded passages). This supersedes the earlier P1 candidate lexical-only wording in [workflows](workflows.md#retrieval-and-model-boundary).

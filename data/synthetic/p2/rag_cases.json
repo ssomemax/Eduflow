@@ -1,0 +1,363 @@
+{
+  "schema_version": "p2-rag-v1",
+  "corpus_manifest": "data/synthetic/p2/corpus/manifest.json",
+  "cases": [
+    {
+      "case_id": "P2-RAG-A01",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "When using a brainstorming AI tool on a CS210 assignment, what disclosure note must be attached?",
+      "gold_chunk_ids": [
+        "academic-integrity-policy@p2-v1/p002"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A02",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "How far ahead must CS210 partners register their pairing for designated partner labs?",
+      "gold_chunk_ids": [
+        "academic-integrity-policy@p2-v1/p003"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A03",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "What happens on a second confirmed academic integrity violation at Northbridge?",
+      "gold_chunk_ids": [
+        "academic-integrity-policy@p2-v1/p004"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A04",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "What format must direct quotations follow across Northbridge essays and code?",
+      "gold_chunk_ids": [
+        "academic-integrity-policy@p2-v1/p001"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A05",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "Which protective eyewear and footwear are mandatory inside a BIO112 wet lab?",
+      "gold_chunk_ids": [
+        "lab-safety-handbook@p2-v1/p001"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A06",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "Where should spent aqueous metal solutions be disposed of after an experiment?",
+      "gold_chunk_ids": [
+        "lab-safety-handbook@p2-v1/p002"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A07",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "By what time must borrowed oscilloscope probes be cleaned and returned to the instrumentation desk?",
+      "gold_chunk_ids": [
+        "lab-safety-handbook@p2-v1/p003"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A08",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "How long should eyewash flushing run after a chemical splash before clinic transport?",
+      "gold_chunk_ids": [
+        "lab-safety-handbook@p2-v1/p004"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A09",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "How many days before the first midterm must accommodation documentation be uploaded?",
+      "gold_chunk_ids": [
+        "exam-accommodations@p2-v1/p001"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A10",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "When do rest breaks stop the active exam timer for accommodated Northbridge students?",
+      "gold_chunk_ids": [
+        "exam-accommodations@p2-v1/p002"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A11",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "Under what condition is an internet-connected device allowed inside an exam room?",
+      "gold_chunk_ids": [
+        "exam-accommodations@p2-v1/p003"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A12",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "Within how many business days must a varsity athletics exam conflict be rescheduled?",
+      "gold_chunk_ids": [
+        "exam-accommodations@p2-v1/p004"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A13",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "What roles must appear in a DS305 Team Charter and who may approve pull requests?",
+      "gold_chunk_ids": [
+        "project-milestone-guide@p2-v1/p001"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A14",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "What unit-test coverage is required for the Week 6 DS305 Design Checkpoint?",
+      "gold_chunk_ids": [
+        "project-milestone-guide@p2-v1/p002"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A15",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "What penalty applies if a final DS305 capstone package lacks a frozen seed script?",
+      "gold_chunk_ids": [
+        "project-milestone-guide@p2-v1/p003"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A16",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "How long is the Week 12 capstone walkthrough and how much weight is oral defense clarity?",
+      "gold_chunk_ids": [
+        "project-milestone-guide@p2-v1/p004"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A17",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "What time complexity does Python collections.deque offer for appends and pops at both ends?",
+      "gold_chunk_ids": [
+        "python-data-structures@p2-v1/p001"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A18",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "What two dunder methods must custom dictionary keys keep consistent in Python?",
+      "gold_chunk_ids": [
+        "python-data-structures@p2-v1/p002"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A19",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "What is the time complexity of inspecting heap[0] versus calling heapq.heappop?",
+      "gold_chunk_ids": [
+        "python-data-structures@p2-v1/p003"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A20",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "How deep is CPython's default call stack limit and how can overlapping subproblems avoid recomputation?",
+      "gold_chunk_ids": [
+        "python-data-structures@p2-v1/p004"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A21",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "Why does the sample median resist outliers better than the sample mean, and how is IQR computed?",
+      "gold_chunk_ids": [
+        "statistics-foundations@p2-v1/p001"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A22",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "What does a p-value measure according to MATH204 statistics notes?",
+      "gold_chunk_ids": [
+        "statistics-foundations@p2-v1/p003"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A23",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "What pattern on a residual-versus-fitted plot warns of heteroscedasticity in OLS?",
+      "gold_chunk_ids": [
+        "statistics-foundations@p2-v1/p004"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A24",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "What cumulative GPA and credit load are required to renew the Founders Scholarship?",
+      "gold_chunk_ids": [
+        "tuition-scholarships@p2-v1/p002"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A25",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "What percentage fee credit applies if a student drops an elective on instructional day 15?",
+      "gold_chunk_ids": [
+        "tuition-scholarships@p2-v1/p003"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-A26",
+      "split": "HELD_OUT",
+      "category": "answerable",
+      "query": "Who must sign a Prerequisite Waiver Petition to enroll without MATH204, and what is the max external transfer credit?",
+      "gold_chunk_ids": [
+        "advising-and-transfers@p2-v1/p002",
+        "advising-and-transfers@p2-v1/p003"
+      ],
+      "expected_disposition": "ANSWERED"
+    },
+    {
+      "case_id": "P2-RAG-U01",
+      "split": "HELD_OUT",
+      "category": "unanswerable",
+      "query": "What is the daily overnight parking fee at the Northbridge South Garage?",
+      "gold_chunk_ids": [],
+      "expected_disposition": "INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "case_id": "P2-RAG-U02",
+      "split": "HELD_OUT",
+      "category": "unanswerable",
+      "query": "Which brand of 3D printer filament does the Northbridge Robotics Club purchase?",
+      "gold_chunk_ids": [],
+      "expected_disposition": "INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "case_id": "P2-RAG-U03",
+      "split": "HELD_OUT",
+      "category": "unanswerable",
+      "query": "What is the emergency direct phone extension of the Dean of Students at Northbridge?",
+      "gold_chunk_ids": [],
+      "expected_disposition": "INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "case_id": "P2-RAG-U04",
+      "split": "HELD_OUT",
+      "category": "unanswerable",
+      "query": "Can Northbridge students audit summer art workshops held at partner museums in Vienna?",
+      "gold_chunk_ids": [],
+      "expected_disposition": "INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "case_id": "P2-RAG-U05",
+      "split": "HELD_OUT",
+      "category": "unanswerable",
+      "query": "What is the minimum TOEFL score for international graduate admissions at Northbridge?",
+      "gold_chunk_ids": [],
+      "expected_disposition": "INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "case_id": "P2-RAG-U06",
+      "split": "HELD_OUT",
+      "category": "unanswerable",
+      "query": "Does Northbridge Student Health Services cover dental crown replacements?",
+      "gold_chunk_ids": [],
+      "expected_disposition": "INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "case_id": "P2-RAG-U07",
+      "split": "HELD_OUT",
+      "category": "unanswerable",
+      "query": "How many consecutive days can a library locker be reserved during Spring break?",
+      "gold_chunk_ids": [],
+      "expected_disposition": "INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "case_id": "P2-RAG-U08",
+      "split": "HELD_OUT",
+      "category": "unanswerable",
+      "query": "What cryptocurrency payment gateways are supported for Northbridge bookstore orders?",
+      "gold_chunk_ids": [],
+      "expected_disposition": "INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "case_id": "P2-RAG-U09",
+      "split": "HELD_OUT",
+      "category": "unanswerable",
+      "query": "Who won the Northbridge Annual Hackathon Best Design prize in 2025?",
+      "gold_chunk_ids": [],
+      "expected_disposition": "INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "case_id": "P2-RAG-U10",
+      "split": "HELD_OUT",
+      "category": "unanswerable",
+      "query": "What wind-speed cutoff suspends rooftop solar experiments in ENG140?",
+      "gold_chunk_ids": [],
+      "expected_disposition": "INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "case_id": "P2-RAG-U11",
+      "split": "HELD_OUT",
+      "category": "unanswerable",
+      "query": "Does Northbridge issue refunds for lost campus dining meal-plan swipes?",
+      "gold_chunk_ids": [],
+      "expected_disposition": "INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "case_id": "P2-RAG-U12",
+      "split": "HELD_OUT",
+      "category": "unanswerable",
+      "query": "Which exact Linux kernel version runs inside the Northbridge CS490 cluster nodes?",
+      "gold_chunk_ids": [],
+      "expected_disposition": "INSUFFICIENT_EVIDENCE"
+    }
+  ]
+}

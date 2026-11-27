@@ -1,0 +1,723 @@
+{
+  "schema_version": "p2-triggers-v1",
+  "cases": [
+    {
+      "case_id": "P2-TRIG-01",
+      "kind": "ASSIGNMENT",
+      "scenario": "valid_dispatch",
+      "expected": {
+        "receipt_disposition": "RESERVED",
+        "dispatch_status": "DISPATCHED",
+        "approval_count": 2
+      }
+    },
+    {
+      "case_id": "P2-TRIG-02",
+      "kind": "ASSIGNMENT",
+      "scenario": "exact_replay",
+      "expected": {
+        "second_scheduled": false,
+        "same_event_id": true,
+        "task_count": 1
+      }
+    },
+    {
+      "case_id": "P2-TRIG-03",
+      "kind": "ASSIGNMENT",
+      "scenario": "alias_dedup",
+      "expected": {
+        "second_scheduled": false,
+        "same_canonical_event": true,
+        "task_count": 1
+      }
+    },
+    {
+      "case_id": "P2-TRIG-04",
+      "kind": "ASSIGNMENT",
+      "scenario": "b10_concurrent_barrier",
+      "expected": {
+        "canonical_events": 1,
+        "tasks": 1,
+        "pending_approvals": 2
+      }
+    },
+    {
+      "case_id": "P2-TRIG-05",
+      "kind": "ASSIGNMENT",
+      "scenario": "b11_key_conflict",
+      "expected": {
+        "error_code": "IDEMPOTENCY_CONFLICT",
+        "tasks": 1
+      }
+    },
+    {
+      "case_id": "P2-TRIG-06",
+      "kind": "ASSIGNMENT",
+      "scenario": "event_id_conflict",
+      "expected": {
+        "error_code": "IDEMPOTENCY_CONFLICT",
+        "tasks": 1
+      }
+    },
+    {
+      "case_id": "P2-TRIG-07",
+      "kind": "ASSIGNMENT",
+      "scenario": "semantic_conflict",
+      "expected": {
+        "error_code": "IDEMPOTENCY_CONFLICT",
+        "tasks": 1
+      }
+    },
+    {
+      "case_id": "P2-TRIG-08",
+      "kind": "ASSIGNMENT",
+      "scenario": "invalid_envelope_future_rev",
+      "expected": {
+        "error_code": "INVALID_EVENT",
+        "tasks": 0
+      }
+    },
+    {
+      "case_id": "P2-TRIG-09",
+      "kind": "ASSIGNMENT",
+      "scenario": "missing_source_ref",
+      "expected": {
+        "error_code": "NOT_FOUND",
+        "tasks": 0
+      }
+    },
+    {
+      "case_id": "P2-TRIG-10",
+      "kind": "ASSIGNMENT",
+      "scenario": "rubric_mismatch",
+      "expected": {
+        "error_code": "INVALID_EVENT",
+        "tasks": 0
+      }
+    },
+    {
+      "case_id": "P2-TRIG-11",
+      "kind": "ASSIGNMENT",
+      "scenario": "superseded_revision",
+      "expected": {
+        "receipt_disposition": "SUPERSEDED",
+        "scheduled": false,
+        "tasks": 0
+      }
+    },
+    {
+      "case_id": "P2-TRIG-12",
+      "kind": "ASSIGNMENT",
+      "scenario": "correction_revision_v2",
+      "expected": {
+        "v1_tasks": 1,
+        "v2_tasks": 1,
+        "total_tasks": 2
+      }
+    },
+    {
+      "case_id": "P2-TRIG-13",
+      "kind": "ASSIGNMENT",
+      "scenario": "queue_full_retryable",
+      "expected": {
+        "rejected_code": "QUEUE_FULL",
+        "phantom_tasks": 0,
+        "retry_status": "DISPATCHED"
+      }
+    },
+    {
+      "case_id": "P2-TRIG-14",
+      "kind": "ASSIGNMENT",
+      "scenario": "http_cli_parity",
+      "expected": {
+        "http_status": 202,
+        "cli_exit": 0,
+        "task_status": "SUCCEEDED"
+      }
+    },
+    {
+      "case_id": "P2-TRIG-15",
+      "kind": "RISK_RULE",
+      "scenario": "b01_three_unexcused",
+      "sessions": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "att": [
+        "ATTENDED",
+        "UNEXCUSED_ABSENCE",
+        "UNEXCUSED_ABSENCE",
+        "UNEXCUSED_ABSENCE"
+      ],
+      "grades": [
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ]
+      ],
+      "expected": {
+        "att_status": "QUALIFIES",
+        "grades_status": "FALSE",
+        "qualifies": true,
+        "reasons": [
+          "REPEATED_UNEXCUSED_ABSENCE"
+        ]
+      }
+    },
+    {
+      "case_id": "P2-TRIG-16",
+      "kind": "RISK_RULE",
+      "scenario": "b02_excused_breaks_streak",
+      "sessions": [
+        1,
+        2,
+        3
+      ],
+      "att": [
+        "UNEXCUSED_ABSENCE",
+        "UNEXCUSED_ABSENCE",
+        "EXCUSED_ABSENCE"
+      ],
+      "grades": [
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ]
+      ],
+      "expected": {
+        "att_status": "FALSE",
+        "grades_status": "FALSE",
+        "qualifies": false,
+        "reasons": []
+      }
+    },
+    {
+      "case_id": "P2-TRIG-17",
+      "kind": "RISK_RULE",
+      "scenario": "b03a_missing_session_gap",
+      "sessions": [
+        1,
+        2,
+        3
+      ],
+      "att": [
+        "UNEXCUSED_ABSENCE",
+        null,
+        "UNEXCUSED_ABSENCE"
+      ],
+      "grades": [
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ]
+      ],
+      "expected": {
+        "att_status": "INSUFFICIENT",
+        "grades_status": "FALSE",
+        "qualifies": false,
+        "reasons": []
+      }
+    },
+    {
+      "case_id": "P2-TRIG-18",
+      "kind": "RISK_RULE",
+      "scenario": "b03b_unfinalized_record",
+      "sessions": [
+        1,
+        2,
+        3
+      ],
+      "att": [
+        "UNEXCUSED_ABSENCE",
+        "UNEXCUSED_ABSENCE",
+        [
+          "UNEXCUSED_ABSENCE",
+          false
+        ]
+      ],
+      "grades": [
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ]
+      ],
+      "expected": {
+        "att_status": "INSUFFICIENT",
+        "grades_status": "FALSE",
+        "qualifies": false,
+        "reasons": []
+      }
+    },
+    {
+      "case_id": "P2-TRIG-19",
+      "kind": "RISK_RULE",
+      "scenario": "b04_exact_15_point_drop",
+      "sessions": [
+        1,
+        2,
+        3
+      ],
+      "att": [
+        "ATTENDED",
+        "ATTENDED",
+        "ATTENDED"
+      ],
+      "grades": [
+        [
+          "90",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "70",
+          "100"
+        ],
+        [
+          "70",
+          "100"
+        ]
+      ],
+      "expected": {
+        "att_status": "FALSE",
+        "grades_status": "QUALIFIES",
+        "qualifies": true,
+        "reasons": [
+          "DECLINING_GRADES"
+        ]
+      }
+    },
+    {
+      "case_id": "P2-TRIG-20",
+      "kind": "RISK_RULE",
+      "scenario": "b05_14_99_point_drop_false",
+      "sessions": [
+        1,
+        2,
+        3
+      ],
+      "att": [
+        "ATTENDED",
+        "ATTENDED",
+        "ATTENDED"
+      ],
+      "grades": [
+        [
+          "90",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "70",
+          "100"
+        ],
+        [
+          "70.02",
+          "100"
+        ]
+      ],
+      "expected": {
+        "att_status": "FALSE",
+        "grades_status": "FALSE",
+        "qualifies": false,
+        "reasons": []
+      }
+    },
+    {
+      "case_id": "P2-TRIG-21",
+      "kind": "RISK_RULE",
+      "scenario": "b06a_zero_max_excluded",
+      "sessions": [
+        1,
+        2,
+        3
+      ],
+      "att": [
+        "ATTENDED",
+        "ATTENDED",
+        "ATTENDED"
+      ],
+      "grades": [
+        [
+          "90",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "70",
+          "0"
+        ],
+        [
+          "60",
+          "100"
+        ]
+      ],
+      "expected": {
+        "att_status": "FALSE",
+        "grades_status": "INSUFFICIENT",
+        "qualifies": false,
+        "reasons": []
+      }
+    },
+    {
+      "case_id": "P2-TRIG-22",
+      "kind": "RISK_RULE",
+      "scenario": "b06b_nonfinite_max_excluded",
+      "sessions": [
+        1,
+        2,
+        3
+      ],
+      "att": [
+        "ATTENDED",
+        "ATTENDED",
+        "ATTENDED"
+      ],
+      "grades": [
+        [
+          "90",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "70",
+          "NaN"
+        ],
+        [
+          "60",
+          "100"
+        ]
+      ],
+      "expected": {
+        "att_status": "FALSE",
+        "grades_status": "INSUFFICIENT",
+        "qualifies": false,
+        "reasons": []
+      }
+    },
+    {
+      "case_id": "P2-TRIG-23",
+      "kind": "RISK_RULE",
+      "scenario": "b07_tiebreak_reverse_delivery",
+      "sessions": [
+        1,
+        2,
+        3
+      ],
+      "att": [
+        "ATTENDED",
+        "ATTENDED",
+        "ATTENDED"
+      ],
+      "grades": [
+        [
+          "90",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "70",
+          "100"
+        ],
+        [
+          "70",
+          "100"
+        ]
+      ],
+      "expected": {
+        "att_status": "FALSE",
+        "grades_status": "QUALIFIES",
+        "qualifies": true,
+        "reasons": [
+          "DECLINING_GRADES"
+        ]
+      }
+    },
+    {
+      "case_id": "P2-TRIG-24",
+      "kind": "RISK_RULE",
+      "scenario": "b09_both_conditions_qualify",
+      "sessions": [
+        1,
+        2,
+        3
+      ],
+      "att": [
+        "UNEXCUSED_ABSENCE",
+        "UNEXCUSED_ABSENCE",
+        "UNEXCUSED_ABSENCE"
+      ],
+      "grades": [
+        [
+          "9",
+          "10"
+        ],
+        [
+          "16",
+          "20"
+        ],
+        [
+          "7",
+          "10"
+        ],
+        [
+          "14",
+          "20"
+        ]
+      ],
+      "expected": {
+        "att_status": "QUALIFIES",
+        "grades_status": "QUALIFIES",
+        "qualifies": true,
+        "reasons": [
+          "REPEATED_UNEXCUSED_ABSENCE",
+          "DECLINING_GRADES"
+        ]
+      }
+    },
+    {
+      "case_id": "P2-TRIG-25",
+      "kind": "RISK_RULE",
+      "scenario": "fewer_than_three_sessions",
+      "sessions": [
+        1,
+        2
+      ],
+      "att": [
+        "UNEXCUSED_ABSENCE",
+        "UNEXCUSED_ABSENCE"
+      ],
+      "grades": [
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ]
+      ],
+      "expected": {
+        "att_status": "INSUFFICIENT",
+        "grades_status": "FALSE",
+        "qualifies": false,
+        "reasons": []
+      }
+    },
+    {
+      "case_id": "P2-TRIG-26",
+      "kind": "RISK_RULE",
+      "scenario": "fewer_than_four_grades",
+      "sessions": [
+        1,
+        2,
+        3
+      ],
+      "att": [
+        "ATTENDED",
+        "ATTENDED",
+        "ATTENDED"
+      ],
+      "grades": [
+        [
+          "90",
+          "100"
+        ],
+        [
+          "70",
+          "100"
+        ],
+        [
+          "60",
+          "100"
+        ]
+      ],
+      "expected": {
+        "att_status": "FALSE",
+        "grades_status": "INSUFFICIENT",
+        "qualifies": false,
+        "reasons": []
+      }
+    },
+    {
+      "case_id": "P2-TRIG-27",
+      "kind": "RISK_RULE",
+      "scenario": "one_insufficient_other_qualifies",
+      "sessions": [
+        1,
+        2
+      ],
+      "att": [
+        "UNEXCUSED_ABSENCE",
+        "UNEXCUSED_ABSENCE"
+      ],
+      "grades": [
+        [
+          "90",
+          "100"
+        ],
+        [
+          "80",
+          "100"
+        ],
+        [
+          "70",
+          "100"
+        ],
+        [
+          "70",
+          "100"
+        ]
+      ],
+      "expected": {
+        "att_status": "INSUFFICIENT",
+        "grades_status": "QUALIFIES",
+        "qualifies": true,
+        "reasons": [
+          "DECLINING_GRADES"
+        ]
+      }
+    },
+    {
+      "case_id": "P2-TRIG-28",
+      "kind": "RISK_E2E",
+      "scenario": "b08_live_stale_and_supersession",
+      "expected": {
+        "stale_error": "STALE_TARGET",
+        "approval_stays_approved": true,
+        "re_eval_qualifies": false,
+        "deliveries": 0
+      }
+    },
+    {
+      "case_id": "P2-TRIG-29",
+      "kind": "RISK_E2E",
+      "scenario": "b09_e2e_one_revision_one_task_one_approval",
+      "expected": {
+        "reasons_count": 2,
+        "lesson_tasks": 1,
+        "pending_approvals": 1,
+        "deliveries": 0
+      }
+    },
+    {
+      "case_id": "P2-TRIG-30",
+      "kind": "RISK_E2E",
+      "scenario": "unchanged_evidence_reuses_revision",
+      "expected": {
+        "case_revisions": 1,
+        "lesson_tasks": 1
+      }
+    },
+    {
+      "case_id": "P2-TRIG-31",
+      "kind": "RISK_E2E",
+      "scenario": "requalification_creates_new_revision",
+      "expected": {
+        "case_revisions": 3,
+        "lesson_tasks": 2
+      }
+    },
+    {
+      "case_id": "P2-TRIG-32",
+      "kind": "RISK_E2E",
+      "scenario": "course_isolation_single_enrollment",
+      "expected": {
+        "reasons": [
+          "DECLINING_GRADES"
+        ],
+        "cross_course_leaks": 0
+      }
+    },
+    {
+      "case_id": "P2-TRIG-33",
+      "kind": "RISK_E2E",
+      "scenario": "cross_trigger_idempotency_conflict",
+      "expected": {
+        "error_code": "IDEMPOTENCY_CONFLICT"
+      }
+    },
+    {
+      "case_id": "P2-TRIG-34",
+      "kind": "RISK_E2E",
+      "scenario": "http_cli_risk_parity_and_execution",
+      "expected": {
+        "http_status": 202,
+        "cli_exit": 0,
+        "deliveries": 1
+      }
+    }
+  ]
+}

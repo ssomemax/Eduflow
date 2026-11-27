@@ -1,0 +1,1121 @@
+{
+  "schema_version": "p2-grading-v1",
+  "cases": [
+    {
+      "case_id": "P2-GRADE-01",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-01",
+        "course_id": "CS210",
+        "assignment_id": "cs210-a1",
+        "submission_id": "nb-grade-sub-01",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Append is O(1) amortized using doubly-linked blocks.",
+          "line-2": "Handles empty deque pop by catching IndexError cleanly."
+        },
+        "rubric": {
+          "rubric_id": "rubric-cs210-a1",
+          "version": "v1",
+          "course_id": "CS210",
+          "assignment_id": "cs210-a1",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Complexity analysis",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Edge cases",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-01",
+      "recipient": {
+        "student_id": "nb-stu-01",
+        "course_id": "CS210",
+        "recipient_id": "nb-parent-01",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 8.0,
+        "C2": 9.0
+      },
+      "reference_total": 17.0,
+      "reference_maximum": 20.0,
+      "reference_normalized": 85.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-02",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-02",
+        "course_id": "CS210",
+        "assignment_id": "cs210-a2",
+        "submission_id": "nb-grade-sub-02",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Implements consistent __hash__ and __eq__ on immutable tuple fields.",
+          "line-2": "Notes two-thirds load factor trigger for probe table resize."
+        },
+        "rubric": {
+          "rubric_id": "rubric-cs210-a2",
+          "version": "v1",
+          "course_id": "CS210",
+          "assignment_id": "cs210-a2",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Hash contract",
+              "maximum": 25.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Load discussion",
+              "maximum": 25.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-02",
+      "recipient": {
+        "student_id": "nb-stu-02",
+        "course_id": "CS210",
+        "recipient_id": "nb-parent-02",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 22.0,
+        "C2": 20.0
+      },
+      "reference_total": 42.0,
+      "reference_maximum": 50.0,
+      "reference_normalized": 84.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-03",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-03",
+        "course_id": "MATH204",
+        "assignment_id": "m204-a1",
+        "submission_id": "nb-grade-sub-03",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "States P(H|E) = P(E|H)P(H)/P(E) accurately.",
+          "line-2": "Computes numerator 0.019; denominator slightly rounded.",
+          "line-3": "Explains low base rate causes false-positive dominance."
+        },
+        "rubric": {
+          "rubric_id": "rubric-m204-a1",
+          "version": "v1",
+          "course_id": "MATH204",
+          "assignment_id": "m204-a1",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Formula setup",
+              "maximum": 15.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Bayes calculation",
+              "maximum": 15.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Interpretation",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-03",
+      "recipient": {
+        "student_id": "nb-stu-03",
+        "course_id": "MATH204",
+        "recipient_id": "nb-parent-03",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 15.0,
+        "C2": 12.0,
+        "C3": 8.0
+      },
+      "reference_total": 35.0,
+      "reference_maximum": 40.0,
+      "reference_normalized": 87.5,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2",
+        "line-3"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-04",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-04",
+        "course_id": "MATH204",
+        "assignment_id": "m204-a2",
+        "submission_id": "nb-grade-sub-04",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Identifies funnel spread across fitted values.",
+          "line-2": "Proposes weighted least squares and log response transform."
+        },
+        "rubric": {
+          "rubric_id": "rubric-m204-a2",
+          "version": "v1",
+          "course_id": "MATH204",
+          "assignment_id": "m204-a2",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Residual check",
+              "maximum": 20.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Remedy choice",
+              "maximum": 20.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-04",
+      "recipient": {
+        "student_id": "nb-stu-04",
+        "course_id": "MATH204",
+        "recipient_id": "nb-parent-04",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 16.0,
+        "C2": 18.0
+      },
+      "reference_total": 34.0,
+      "reference_maximum": 40.0,
+      "reference_normalized": 85.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-05",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-05",
+        "course_id": "DS305",
+        "assignment_id": "ds305-a1",
+        "submission_id": "nb-grade-sub-05",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Normalizes learner cohort and snapshot keys cleanly.",
+          "line-2": "Breaks down error rates by subgroup.",
+          "line-3": "Covers 85% loader branches in unit suite."
+        },
+        "rubric": {
+          "rubric_id": "rubric-ds305-a1",
+          "version": "v1",
+          "course_id": "DS305",
+          "assignment_id": "ds305-a1",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Schema design",
+              "maximum": 30.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Bias audit",
+              "maximum": 30.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Test plan",
+              "maximum": 40.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-05",
+      "recipient": {
+        "student_id": "nb-stu-05",
+        "course_id": "DS305",
+        "recipient_id": "nb-parent-05",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 27.0,
+        "C2": 24.0,
+        "C3": 32.0
+      },
+      "reference_total": 83.0,
+      "reference_maximum": 100.0,
+      "reference_normalized": 83.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2",
+        "line-3"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-06",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-06",
+        "course_id": "BIO112",
+        "assignment_id": "bio112-a1",
+        "submission_id": "nb-grade-sub-06",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Lists ANSI Z87.1 splash goggles, lab coat, closed leather shoes.",
+          "line-2": "Identifies carboy container but omits hazard class cabinet label."
+        },
+        "rubric": {
+          "rubric_id": "rubric-bio112-a1",
+          "version": "v1",
+          "course_id": "BIO112",
+          "assignment_id": "bio112-a1",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "PPE checklist",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Waste routing",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-06",
+      "recipient": {
+        "student_id": "nb-stu-06",
+        "course_id": "BIO112",
+        "recipient_id": "nb-parent-06",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 10.0,
+        "C2": 7.0
+      },
+      "reference_total": 17.0,
+      "reference_maximum": 20.0,
+      "reference_normalized": 85.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-07",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-07",
+        "course_id": "PHYS180",
+        "assignment_id": "p180-a1",
+        "submission_id": "nb-grade-sub-07",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Zeroes oscilloscope probe and logs checkout badge ID.",
+          "line-2": "Propagates +/-2% instrumental uncertainty across measurements."
+        },
+        "rubric": {
+          "rubric_id": "rubric-p180-a1",
+          "version": "v1",
+          "course_id": "PHYS180",
+          "assignment_id": "p180-a1",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Probe calibration",
+              "maximum": 20.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Error bounds",
+              "maximum": 30.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-07",
+      "recipient": {
+        "student_id": "nb-stu-07",
+        "course_id": "PHYS180",
+        "recipient_id": "nb-parent-07",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 18.0,
+        "C2": 24.0
+      },
+      "reference_total": 42.0,
+      "reference_maximum": 50.0,
+      "reference_normalized": 84.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-08",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-08",
+        "course_id": "ENG140",
+        "assignment_id": "eng140-a1",
+        "submission_id": "nb-grade-sub-08",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Inline citations include author and title, missing publication year on quote 2.",
+          "line-2": "Signed disclosure details tool name, prompt scope, and verification."
+        },
+        "rubric": {
+          "rubric_id": "rubric-eng140-a1",
+          "version": "v1",
+          "course_id": "ENG140",
+          "assignment_id": "eng140-a1",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Citation format",
+              "maximum": 25.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Tool disclosure",
+              "maximum": 25.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-08",
+      "recipient": {
+        "student_id": "nb-stu-08",
+        "course_id": "ENG140",
+        "recipient_id": "nb-parent-08",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 20.0,
+        "C2": 25.0
+      },
+      "reference_total": 45.0,
+      "reference_maximum": 50.0,
+      "reference_normalized": 90.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-09",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-09",
+        "course_id": "CS210",
+        "assignment_id": "cs210-a3",
+        "submission_id": "nb-grade-sub-09",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Verifies parent <= 2i+1 and 2i+2 across array representation.",
+          "line-2": "Demonstrates O(log n) heappop and O(1) heap[0] peek."
+        },
+        "rubric": {
+          "rubric_id": "rubric-cs210-a3",
+          "version": "v1",
+          "course_id": "CS210",
+          "assignment_id": "cs210-a3",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Heap invariant",
+              "maximum": 20.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Python heapq",
+              "maximum": 20.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-09",
+      "recipient": {
+        "student_id": "nb-stu-09",
+        "course_id": "CS210",
+        "recipient_id": "nb-parent-09",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 17.0,
+        "C2": 19.0
+      },
+      "reference_total": 36.0,
+      "reference_maximum": 40.0,
+      "reference_normalized": 90.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-10",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-10",
+        "course_id": "MATH204",
+        "assignment_id": "m204-a3",
+        "submission_id": "nb-grade-sub-10",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Distinguishes long-run interval coverage from post-hoc parameter probability.",
+          "line-2": "Defines p-value assuming null hypothesis true."
+        },
+        "rubric": {
+          "rubric_id": "rubric-m204-a3",
+          "version": "v1",
+          "course_id": "MATH204",
+          "assignment_id": "m204-a3",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "CI meaning",
+              "maximum": 15.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "P-value rigor",
+              "maximum": 15.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-10",
+      "recipient": {
+        "student_id": "nb-stu-10",
+        "course_id": "MATH204",
+        "recipient_id": "nb-parent-10",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 12.0,
+        "C2": 14.0
+      },
+      "reference_total": 26.0,
+      "reference_maximum": 30.0,
+      "reference_normalized": 86.6667,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-11",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-11",
+        "course_id": "DS305",
+        "assignment_id": "ds305-a2",
+        "submission_id": "nb-grade-sub-11",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Pins transitive hashes cleanly.",
+          "line-2": "Seed script reproduces main table except minor floating display order."
+        },
+        "rubric": {
+          "rubric_id": "rubric-ds305-a2",
+          "version": "v1",
+          "course_id": "DS305",
+          "assignment_id": "ds305-a2",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Lockfile pin",
+              "maximum": 20.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Seed script",
+              "maximum": 30.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-11",
+      "recipient": {
+        "student_id": "nb-stu-11",
+        "course_id": "DS305",
+        "recipient_id": "nb-parent-11",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 20.0,
+        "C2": 21.0
+      },
+      "reference_total": 41.0,
+      "reference_maximum": 50.0,
+      "reference_normalized": 82.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-12",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-12",
+        "course_id": "BIO112",
+        "assignment_id": "bio112-a2",
+        "submission_id": "nb-grade-sub-12",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Specifies continuous 15-minute eyewash before transport.",
+          "line-2": "Reports to bench supervisor and logs Safetybinder inside two hours."
+        },
+        "rubric": {
+          "rubric_id": "rubric-bio112-a2",
+          "version": "v1",
+          "course_id": "BIO112",
+          "assignment_id": "bio112-a2",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Eyewash timing",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Log deadline",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-12",
+      "recipient": {
+        "student_id": "nb-stu-12",
+        "course_id": "BIO112",
+        "recipient_id": "nb-parent-12",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 9.0,
+        "C2": 10.0
+      },
+      "reference_total": 19.0,
+      "reference_maximum": 20.0,
+      "reference_normalized": 95.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-13",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-13",
+        "course_id": "CS210",
+        "assignment_id": "cs210-a4",
+        "submission_id": "nb-grade-sub-13",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Cites 1000-frame CPython recursion ceiling.",
+          "line-2": "Replaces recursive DFS with explicit Python list stack."
+        },
+        "rubric": {
+          "rubric_id": "rubric-cs210-a4",
+          "version": "v1",
+          "course_id": "CS210",
+          "assignment_id": "cs210-a4",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Recursion bound",
+              "maximum": 25.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Iterative conversion",
+              "maximum": 25.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-13",
+      "recipient": {
+        "student_id": "nb-stu-13",
+        "course_id": "CS210",
+        "recipient_id": "nb-parent-13",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 23.0,
+        "C2": 22.0
+      },
+      "reference_total": 45.0,
+      "reference_maximum": 50.0,
+      "reference_normalized": 90.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-14",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-14",
+        "course_id": "ENG140",
+        "assignment_id": "eng140-a2",
+        "submission_id": "nb-grade-sub-14",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Credits source theorem correctly; one paraphrase lacks section note.",
+          "line-2": "Bibliography sorted cleanly with minor punctuation inconsistency."
+        },
+        "rubric": {
+          "rubric_id": "rubric-eng140-a2",
+          "version": "v1",
+          "course_id": "ENG140",
+          "assignment_id": "eng140-a2",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Paraphrase attribution",
+              "maximum": 30.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Bibliography",
+              "maximum": 20.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-14",
+      "recipient": {
+        "student_id": "nb-stu-14",
+        "course_id": "ENG140",
+        "recipient_id": "nb-parent-14",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 24.0,
+        "C2": 16.0
+      },
+      "reference_total": 40.0,
+      "reference_maximum": 50.0,
+      "reference_normalized": 80.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-15",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-15",
+        "course_id": "PHYS180",
+        "assignment_id": "p180-a2",
+        "submission_id": "nb-grade-sub-15",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Wipes down optics cuvettes and completes fellow sign-off by 17:45.",
+          "line-2": "Stores flammable solvent inside vented steel hazard cabinet."
+        },
+        "rubric": {
+          "rubric_id": "rubric-p180-a2",
+          "version": "v1",
+          "course_id": "PHYS180",
+          "assignment_id": "p180-a2",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Bench teardown",
+              "maximum": 15.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Safety compliance",
+              "maximum": 15.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-15",
+      "recipient": {
+        "student_id": "nb-stu-15",
+        "course_id": "PHYS180",
+        "recipient_id": "nb-parent-15",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 13.0,
+        "C2": 14.0
+      },
+      "reference_total": 27.0,
+      "reference_maximum": 30.0,
+      "reference_normalized": 90.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-16",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-16",
+        "course_id": "MATH204",
+        "assignment_id": "m204-a4",
+        "submission_id": "nb-grade-sub-16",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Justifies median over mean under extreme positive skew.",
+          "line-2": "Computes IQR = Q3 - Q1 accurately for dataset B."
+        },
+        "rubric": {
+          "rubric_id": "rubric-m204-a4",
+          "version": "v1",
+          "course_id": "MATH204",
+          "assignment_id": "m204-a4",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Center selection",
+              "maximum": 20.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Spread metric",
+              "maximum": 20.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-16",
+      "recipient": {
+        "student_id": "nb-stu-16",
+        "course_id": "MATH204",
+        "recipient_id": "nb-parent-16",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 18.0,
+        "C2": 18.0
+      },
+      "reference_total": 36.0,
+      "reference_maximum": 40.0,
+      "reference_normalized": 90.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-17",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-17",
+        "course_id": "DS305",
+        "assignment_id": "ds305-a3",
+        "submission_id": "nb-grade-sub-17",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Names data steward, modeling lead, and verification lead.",
+          "line-2": "Enforces peer PR approval; branch protection note brief."
+        },
+        "rubric": {
+          "rubric_id": "rubric-ds305-a3",
+          "version": "v1",
+          "course_id": "DS305",
+          "assignment_id": "ds305-a3",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Team charter",
+              "maximum": 20.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "PR governance",
+              "maximum": 20.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-17",
+      "recipient": {
+        "student_id": "nb-stu-17",
+        "course_id": "DS305",
+        "recipient_id": "nb-parent-17",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 20.0,
+        "C2": 16.0
+      },
+      "reference_total": 36.0,
+      "reference_maximum": 40.0,
+      "reference_normalized": 90.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-18",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-18",
+        "course_id": "CS210",
+        "assignment_id": "cs210-a5",
+        "submission_id": "nb-grade-sub-18",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Applies functools.lru_cache to fibonacci helper.",
+          "line-2": "Proves optimal substructure and termination clearly."
+        },
+        "rubric": {
+          "rubric_id": "rubric-cs210-a5",
+          "version": "v1",
+          "course_id": "CS210",
+          "assignment_id": "cs210-a5",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Memoization",
+              "maximum": 25.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Correctness proof",
+              "maximum": 25.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-18",
+      "recipient": {
+        "student_id": "nb-stu-18",
+        "course_id": "CS210",
+        "recipient_id": "nb-parent-18",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 21.0,
+        "C2": 24.0
+      },
+      "reference_total": 45.0,
+      "reference_maximum": 50.0,
+      "reference_normalized": 90.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-19",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-19",
+        "course_id": "BIO112",
+        "assignment_id": "bio112-a3",
+        "submission_id": "nb-grade-sub-19",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Attaches syllabus and graded titration protocols.",
+          "line-2": "Lab notebook shows all raw volumes and uncertainty propagation."
+        },
+        "rubric": {
+          "rubric_id": "rubric-bio112-a3",
+          "version": "v1",
+          "course_id": "BIO112",
+          "assignment_id": "bio112-a3",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Equivalency evidence",
+              "maximum": 25.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Lab notebook",
+              "maximum": 25.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-19",
+      "recipient": {
+        "student_id": "nb-stu-19",
+        "course_id": "BIO112",
+        "recipient_id": "nb-parent-19",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 22.0,
+        "C2": 23.0
+      },
+      "reference_total": 45.0,
+      "reference_maximum": 50.0,
+      "reference_normalized": 90.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    },
+    {
+      "case_id": "P2-GRADE-20",
+      "split": "HELD_OUT",
+      "request": {
+        "student_id": "nb-stu-20",
+        "course_id": "ENG140",
+        "assignment_id": "eng140-a3",
+        "submission_id": "nb-grade-sub-20",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Registered pair 48 hours prior in portal.",
+          "line-2": "Individual reflection separates joint design from solo tests."
+        },
+        "rubric": {
+          "rubric_id": "rubric-eng140-a3",
+          "version": "v1",
+          "course_id": "ENG140",
+          "assignment_id": "eng140-a3",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Partner registry",
+              "maximum": 15.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Code separation",
+              "maximum": 15.0
+            }
+          ]
+        }
+      },
+      "content_ref": "nb-ref-20",
+      "recipient": {
+        "student_id": "nb-stu-20",
+        "course_id": "ENG140",
+        "recipient_id": "nb-parent-20",
+        "recipient_kind": "PARENT"
+      },
+      "reference_scores": {
+        "C1": 15.0,
+        "C2": 12.0
+      },
+      "reference_total": 27.0,
+      "reference_maximum": 30.0,
+      "reference_normalized": 90.0,
+      "expected_evidence_refs": [
+        "line-1",
+        "line-2"
+      ],
+      "expected_approvals": [
+        "CHANGE_RECORDED_GRADE",
+        "RELEASE_MESSAGE"
+      ]
+    }
+  ]
+}

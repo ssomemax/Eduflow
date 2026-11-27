@@ -1,0 +1,96 @@
+{
+  "schema_version": "p2-reliability-v1",
+  "cases": [
+    {
+      "case_id": "P2-REL-01",
+      "split": "HELD_OUT",
+      "scenario": "b12_queue_saturation_zero_phantoms",
+      "description": "Capacity cap 3 active + 32 queued rejects 36th with QUEUE_FULL and 0 phantom rows; replay succeeds.",
+      "expected_leak_count": 0
+    },
+    {
+      "case_id": "P2-REL-02",
+      "split": "HELD_OUT",
+      "scenario": "b13_worker_exception_isolation",
+      "description": "Unhandled exception in one Worker yields FAILED/WORKER_FAILED without secrets while 2 siblings SUCCEEDED.",
+      "expected_leak_count": 0
+    },
+    {
+      "case_id": "P2-REL-03",
+      "split": "HELD_OUT",
+      "scenario": "s2_context_isolation_canary_markers",
+      "description": "Concurrent QA, Grading, Lesson invocations maintain 0 context leaks under in-place mutation.",
+      "expected_leak_count": 0
+    },
+    {
+      "case_id": "P2-REL-04",
+      "split": "HELD_OUT",
+      "scenario": "b14_timeout_discards_late_output",
+      "description": "Timed-out grading task commits TIMED_OUT/TASK_TIMEOUT and discards late valid output/proposals.",
+      "expected_leak_count": 0
+    },
+    {
+      "case_id": "P2-REL-05",
+      "split": "HELD_OUT",
+      "scenario": "b15_timeout_holds_slot_until_cleanup",
+      "description": "Expired task keeps active slot occupied until cancellation cleanup releases; peak stays <= 3.",
+      "expected_leak_count": 0
+    },
+    {
+      "case_id": "P2-REL-06",
+      "split": "HELD_OUT",
+      "scenario": "model_provider_connect_and_timeout_isolation",
+      "description": "ConnectError and ReadTimeout become MODEL_SERVICE_FAILED with zero secret leak and healthy siblings.",
+      "expected_leak_count": 0
+    },
+    {
+      "case_id": "P2-REL-07",
+      "split": "HELD_OUT",
+      "scenario": "retrieval_failure_isolation",
+      "description": "RetrievalError becomes RETRIEVAL_FAILED without leaking path while sibling succeeds.",
+      "expected_leak_count": 0
+    },
+    {
+      "case_id": "P2-REL-08",
+      "split": "HELD_OUT",
+      "scenario": "invalid_model_and_proposal_rollback",
+      "description": "Invalid model output and invalid proposal roll back all proposed_actions/approvals/effects.",
+      "expected_leak_count": 0
+    },
+    {
+      "case_id": "P2-REL-09",
+      "split": "HELD_OUT",
+      "scenario": "terminal_tx_failure_zero_partial_state",
+      "description": "Injected SQLite trigger failure on terminal audit rolls back approvals and frees Worker slot.",
+      "expected_leak_count": 0
+    },
+    {
+      "case_id": "P2-REL-10",
+      "split": "HELD_OUT",
+      "scenario": "admission_precommit_and_lost_ack_recovery",
+      "description": "Pre-commit failure leaves 0 rows; lost ack with readback recovers; unreadable readback closes intake.",
+      "expected_leak_count": 0
+    },
+    {
+      "case_id": "P2-REL-11",
+      "split": "HELD_OUT",
+      "scenario": "graceful_shutdown_interrupts_queued_and_overgrace",
+      "description": "Shutdown completes in-grace task, times out earlier deadline, marks queued/overgrace FAILED/SHUTDOWN_INTERRUPTED.",
+      "expected_leak_count": 0
+    },
+    {
+      "case_id": "P2-REL-12",
+      "split": "HELD_OUT",
+      "scenario": "b20_crash_reconcile_zero_auto_replay",
+      "description": "Seeded orphan QUEUED/RUNNING and SIGTERM subprocess reconcile to FAILED/PROCESS_INTERRUPTED with 0 auto-replay.",
+      "expected_leak_count": 0
+    },
+    {
+      "case_id": "P2-REL-13",
+      "split": "HELD_OUT",
+      "scenario": "startup_reconcile_guard_and_zero_slot_pending_approval",
+      "description": "Startup reconciliation failure keeps intake closed; suspended PENDING_APPROVAL holds 0 Worker slots.",
+      "expected_leak_count": 0
+    }
+  ]
+}

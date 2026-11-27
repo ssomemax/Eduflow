@@ -1,0 +1,101 @@
+{
+  "corpus_version": "p2-heldout-v1",
+  "documents": [
+    {
+      "document_id": "academic-integrity-policy",
+      "title": "Northbridge Technical Academy Academic Integrity Policy",
+      "version": "p2-v1",
+      "source_path": "academic-integrity-policy.md",
+      "approved_sections": {
+        "Proper Attribution Standards": "5f2e15685e630c8ca33aeed0dfff4f826c4a0755cfa2c9216a2f1ebad9d88f23",
+        "Generative Tool Disclosure": "b43e328cb23668b179b9a4326b8c9979658b59d66aac75ca83e3737bdbba6473",
+        "Collaboration Boundaries": "bdf3bc4e8e17dee8eabeeddd8e67e264aebc05acb999df2a6fdc4350f7ebbd93",
+        "Review and Sanctions Process": "fb9bc0a76efa03b12c86d379b1151891dd63436201e8bbedfd45c52d02fb6ed8"
+      }
+    },
+    {
+      "document_id": "lab-safety-handbook",
+      "title": "BIO112 and PHYS180 Laboratory Safety Handbook",
+      "version": "p2-v1",
+      "source_path": "lab-safety-handbook.md",
+      "approved_sections": {
+        "Personal Protective Gear": "64e772f15608d0714d69cfec25b2c1e022d4ec3d71f6e30296ba1ed12837d321",
+        "Chemical Storage and Disposal": "23ee7a8cde9941aa78b8a2e3796765be87fbcf96a38fa7cf89070b8d0efe9208",
+        "Equipment Checkout and Sign-off": "79460698f70c5ea7058dec7bec597224348ffe50d82adf96a8a6eedafdda4bcc",
+        "Incident Reporting Protocol": "79ae932e43bb05a6804435fdc1cadd1a410ffcb161ef5aa7e35b32c163849ee5"
+      }
+    },
+    {
+      "document_id": "exam-accommodations",
+      "title": "Northbridge Exam Accommodations and Testing Rules",
+      "version": "p2-v1",
+      "source_path": "exam-accommodations.md",
+      "approved_sections": {
+        "Documentation Submission Window": "d78134f33b86d218a6fb3f7107555e781bda4b6604233c9256374b8062fd1cd1",
+        "Extended Time Allocations": "e4c37914ef57c3a0c6902aff75d98da868894f89b669b27b5fc44c632e458179",
+        "Assistive Devices and Materials": "11042ad4cce3da3185122d0d19a205e6539b4fe903130d3bc5420062086fd260",
+        "Make-up Examination Scheduling": "2d8177bf0b17f085b7de7709564bb82ce492413e3cbb9676798b047088d5b6c2"
+      }
+    },
+    {
+      "document_id": "project-milestone-guide",
+      "title": "DS305 Capstone Project Milestone Guide",
+      "version": "p2-v1",
+      "source_path": "project-milestone-guide.md",
+      "approved_sections": {
+        "Team Charter and Role Matrix": "40042671578ced8f699f63e1d17dceefeea1263bd0c3d184a92dffac5a53f6b8",
+        "Intermediate Design Checkpoint": "b4415cf0f5a8239b38827d3dd8f18b28ce302d470b53ffcb0b76f9622a65370c",
+        "Reproducibility Package Rules": "d443e62b21e953dcb3f3da329fce901aa5f71ab44b31a154f8b819c2ed082c5b",
+        "Live Demo and Peer Defense": "01dab00590fac68684301ac5d6761488b26c90ade8076abe34ef825c5cc66c72"
+      }
+    },
+    {
+      "document_id": "python-data-structures",
+      "title": "CS210 Python Data Structures Reference",
+      "version": "p2-v1",
+      "source_path": "python-data-structures.md",
+      "approved_sections": {
+        "Linked Lists and Deques": "d0ee3b9f19926b80027be3c2f842554cd6562a21163bb9e3d232eaef823c5e89",
+        "Hash Tables and Load Factors": "feb2c955fb2c5789e54a61df729d5ad9f173fd128230211702fc90c8684ead6c",
+        "Binary Heaps and Priority Queues": "8130325cb87b194bfa17878dd2bfb6747d0776788f012b4d2c78a360ceb9e1a7",
+        "Recursion Limits and Memoization": "7d324d04ffc30083dfdadaa06488a78890fe3d549d7a4cc2eb66943af97d6fcf"
+      }
+    },
+    {
+      "document_id": "statistics-foundations",
+      "title": "MATH204 Foundations of Statistics Notes",
+      "version": "p2-v1",
+      "source_path": "statistics-foundations.md",
+      "approved_sections": {
+        "Descriptive Center and Spread": "e52dca2d6c808f2226f110f76dbb12d366fbd3c4cdb8f99856305d12e6036f85",
+        "Bayes Theorem and Priors": "9f7b481b5bf970bf356e080d6342a6b92a299bdd9ec4e588ee80fe32513e470f",
+        "Confidence Intervals and P-Values": "1466a556792b55b560a0d0f1cdc7f94253e1c708248c2de83ed0e0e2b1066188",
+        "Linear Regression Assumptions": "205f6c5f7a30732ba4a624e115f1777ba52aea593dce48f8ea85d8bc98c17c83"
+      }
+    },
+    {
+      "document_id": "tuition-scholarships",
+      "title": "Northbridge Tuition, Billing and Scholarship Policy",
+      "version": "p2-v1",
+      "source_path": "tuition-scholarships.md",
+      "approved_sections": {
+        "Billing Schedule and Installments": "ed1c1bb282ef4364e5b13bc66cb46d0d8b0d7dcc874a8c936f48dd643ed4e8a6",
+        "Merit Scholarship Renewal Criteria": "c909b8cc748bb25ac0c9b531c00ed7b1c1667d66bc54928391ea40d80e71b289",
+        "Add-Drop Period Fee Adjustments": "48872174c049d99040308d70c69cac6e3f0882a9e6e78d84b4a17e6b589b7bb6",
+        "Emergency Hardship Grants": "17671fa6cd20e791215152870f17470f7c54a4d4f324be9c9005aa4bdbcb2375"
+      }
+    },
+    {
+      "document_id": "advising-and-transfers",
+      "title": "Academic Advising and Transfer Credit Guide",
+      "version": "p2-v1",
+      "source_path": "advising-and-transfers.md",
+      "approved_sections": {
+        "Mandatory Advising Hold Rules": "8c1f13513669fe0ff2ac089d2073d234859c17b2128c2ebf0fcd010e2ae8b43e",
+        "External Transfer Credit Limits": "4fb0356f7e4a01b5d657a10419f329f390aa1161b832fb43a610574ce543f635",
+        "Prerequisite Waiver Petitions": "30edfa1794589323a216c232df437e472551f8b5f0fb6a87d8a980db39d1f1e0",
+        "Double-Major Residency Requirements": "65ed6bd13b17a51282da403bde5e68cb72b483755c3f1f3e7dd25343785bcf9b"
+      }
+    }
+  ]
+}

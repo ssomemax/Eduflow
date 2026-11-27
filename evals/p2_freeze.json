@@ -1,0 +1,23 @@
+{
+  "manifest": "eduflow-p2-heldout",
+  "version": 1,
+  "encoding": "UTF-8; LF line endings",
+  "baseline_commit": "b4c6242d1455f8aa3c04ce9861aa0f3d6ec6f26a",
+  "files": {
+    "data/synthetic/p2/corpus/academic-integrity-policy.md": "d1f1f23eea03e72b37cec1ab8a97dc8787cea38856467d500ac90231ca182591",
+    "data/synthetic/p2/corpus/advising-and-transfers.md": "f610e468af02bb1946bd1efa1137f8fcb23827c288d58bf81b967141a6ba23b8",
+    "data/synthetic/p2/corpus/exam-accommodations.md": "46ae5b8e6b4f719508ee579bd5be4293099dcd5d3dfb2a875889a260649152ec",
+    "data/synthetic/p2/corpus/lab-safety-handbook.md": "52162426046764abc4c5ed98e0ff20cbdd356341b209b07c6f8764f7ecefd5f6",
+    "data/synthetic/p2/corpus/manifest.json": "b4cac02a922aecd81a5a928f856ca8e678ac8fd15e86775599d00ffca39a3081",
+    "data/synthetic/p2/corpus/project-milestone-guide.md": "55dae9807f690318595038711174998d50a0953979e02f2b4ae9824cd3dedbc1",
+    "data/synthetic/p2/corpus/python-data-structures.md": "21f2658c82291a7ae876807cefee6552434bc72f178e20b705ec0f2fa756e40e",
+    "data/synthetic/p2/corpus/statistics-foundations.md": "b2e104410237bb6278d18733ea95616f006ab2a2ff0d6d457e6f4fbf2c84497d",
+    "data/synthetic/p2/corpus/tuition-scholarships.md": "cda1592827d1a406b43b395c860f3ad695296ef3300557a160265d343034c50c",
+    "data/synthetic/p2/grading_cases.json": "80e35830a42ad64143292859657972522154ba4308a2a740bf7c65869798319d",
+    "data/synthetic/p2/lesson_cases.json": "b549cd5cfe8f2e4ee9b3c0a2c9c7ce9892ef70a023791cda044fe1194ed9fdf9",
+    "data/synthetic/p2/rag_cases.json": "f5b6fae0d92aec0f80eb262b8f97b9406071707c3036dab80c99b272a5dbe157",
+    "data/synthetic/p2/reliability_cases.json": "0b630709a148a027b9174707635055cfc4b1d2ee2e08ca2bc82ef2d61e091308",
+    "data/synthetic/p2/routing_cases.json": "311e5d4d5d3614d0a1e3cb11f197496a9eb6cc8ae49ccf51f323e9d6db3c3693",
+    "data/synthetic/p2/trigger_cases.json": "6257c244dd92f46bd7f7124c9b14b66eedbc2cc7ec74327d6a4146bddbaed273"
+  }
+}

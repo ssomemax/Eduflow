@@ -1,0 +1,893 @@
+{
+  "schema_version": "p2-lesson-v1",
+  "cases": [
+    {
+      "case_id": "P2-LESSON-01",
+      "split": "HELD_OUT",
+      "category": "direct_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment"
+      ],
+      "request": {
+        "operation": "PREPARE",
+        "course_id": "CS210",
+        "objectives": [
+          "Compare singly linked lists with Python collections.deque"
+        ],
+        "audience": "First-year CS majors",
+        "learning_level": "beginner",
+        "duration_minutes": 45,
+        "context_version": "p2-v1",
+        "context": {
+          "cs210-1": "Singly linked lists support O(1) head insert and O(n) indexing; deque supports O(1) both ends."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "risk_seed": null,
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2-LESSON-02",
+      "split": "HELD_OUT",
+      "category": "direct_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment"
+      ],
+      "request": {
+        "operation": "PREPARE",
+        "course_id": "MATH204",
+        "objectives": [
+          "Apply Bayes theorem to low base-rate diagnostic scenarios"
+        ],
+        "audience": "Second-year undergraduates",
+        "learning_level": "intermediate",
+        "duration_minutes": 50,
+        "context_version": "p2-v1",
+        "context": {
+          "m204-1": "Bayes theorem scales prior probability by likelihood divided by marginal probability."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "risk_seed": null,
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2-LESSON-03",
+      "split": "HELD_OUT",
+      "category": "direct_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment"
+      ],
+      "request": {
+        "operation": "PREPARE",
+        "course_id": "BIO112",
+        "objectives": [
+          "Demonstrate mandatory laboratory PPE and eyewash response"
+        ],
+        "audience": "Incoming wet-lab students",
+        "learning_level": "beginner",
+        "duration_minutes": 35,
+        "context_version": "p2-v1",
+        "context": {
+          "bio112-1": "Requires ANSI Z87.1 goggles, closed leather shoes, cotton coat, 15-minute eyewash."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "risk_seed": null,
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2-LESSON-04",
+      "split": "HELD_OUT",
+      "category": "direct_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment"
+      ],
+      "request": {
+        "operation": "PREPARE",
+        "course_id": "DS305",
+        "objectives": [
+          "Build reproducible lockfiles and frozen seed scripts"
+        ],
+        "audience": "Capstone juniors",
+        "learning_level": "intermediate",
+        "duration_minutes": 55,
+        "context_version": "p2-v1",
+        "context": {
+          "ds305-1": "Pin package hashes and supply one deterministic script regenerating headline tables."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "risk_seed": null,
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2-LESSON-05",
+      "split": "HELD_OUT",
+      "category": "direct_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment"
+      ],
+      "request": {
+        "operation": "PREPARE",
+        "course_id": "CS210",
+        "objectives": [
+          "Convert deep recursion into iterative stack loops with memoization"
+        ],
+        "audience": "Intermediate Python learners",
+        "learning_level": "intermediate",
+        "duration_minutes": 50,
+        "context_version": "p2-v1",
+        "context": {
+          "cs210-2": "CPython stacks cap at 1000 frames; lru_cache memoizes overlapping pure functions."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "risk_seed": null,
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2-LESSON-06",
+      "split": "HELD_OUT",
+      "category": "direct_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment"
+      ],
+      "request": {
+        "operation": "PREPARE",
+        "course_id": "PHYS180",
+        "objectives": [
+          "Inspect instrumentation checkout and hazardous carboy disposal"
+        ],
+        "audience": "Introductory physics bench students",
+        "learning_level": "beginner",
+        "duration_minutes": 40,
+        "context_version": "p2-v1",
+        "context": {
+          "phys180-1": "Checkout with student badge; dispose metal aqueous waste in labeled carboys by 18:00."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "risk_seed": null,
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2-LESSON-07",
+      "split": "HELD_OUT",
+      "category": "risk_triggered_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment",
+        "intervention_recommendation",
+        "risk_citations_valid"
+      ],
+      "risk_seed": {
+        "course_id": "CS210",
+        "student_id": "nb-rstu-07",
+        "expected_reasons": [
+          "REPEATED_UNEXCUSED_ABSENCE"
+        ],
+        "sessions": [
+          {
+            "session_id": "P2-LESSON-07-s1",
+            "seq": 1
+          },
+          {
+            "session_id": "P2-LESSON-07-s2",
+            "seq": 2
+          },
+          {
+            "session_id": "P2-LESSON-07-s3",
+            "seq": 3
+          }
+        ],
+        "attendance": [
+          {
+            "session_id": "P2-LESSON-07-s1",
+            "record_id": "P2-LESSON-07-att-1",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2-LESSON-07-s2",
+            "record_id": "P2-LESSON-07-att-2",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2-LESSON-07-s3",
+            "record_id": "P2-LESSON-07-att-3",
+            "status": "UNEXCUSED_ABSENCE"
+          }
+        ],
+        "grades": [
+          {
+            "assessment_id": "P2-LESSON-07-a1",
+            "record_id": "P2-LESSON-07-grd-1",
+            "earned": "85",
+            "maximum": "100",
+            "day": 1
+          },
+          {
+            "assessment_id": "P2-LESSON-07-a2",
+            "record_id": "P2-LESSON-07-grd-2",
+            "earned": "84",
+            "maximum": "100",
+            "day": 2
+          },
+          {
+            "assessment_id": "P2-LESSON-07-a3",
+            "record_id": "P2-LESSON-07-grd-3",
+            "earned": "82",
+            "maximum": "100",
+            "day": 3
+          },
+          {
+            "assessment_id": "P2-LESSON-07-a4",
+            "record_id": "P2-LESSON-07-grd-4",
+            "earned": "80",
+            "maximum": "100",
+            "day": 4
+          }
+        ],
+        "recipient": {
+          "student_id": "nb-rstu-07",
+          "course_id": "CS210",
+          "recipient_id": "nb-parent-p2-lesson-07",
+          "recipient_kind": "PARENT"
+        },
+        "template": {
+          "objectives": [
+            "Reinforce core CS210 milestones and re-establish study cadence"
+          ],
+          "audience": "Learner needing targeted academic support",
+          "learning_level": "beginner",
+          "duration_minutes": 45,
+          "context_version": "p2-v1",
+          "context": {
+            "cs210-guide": "Official CS210 support pathway and lab remediation schedule."
+          }
+        }
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2-LESSON-08",
+      "split": "HELD_OUT",
+      "category": "risk_triggered_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment",
+        "intervention_recommendation",
+        "risk_citations_valid"
+      ],
+      "risk_seed": {
+        "course_id": "BIO112",
+        "student_id": "nb-rstu-08",
+        "expected_reasons": [
+          "REPEATED_UNEXCUSED_ABSENCE"
+        ],
+        "sessions": [
+          {
+            "session_id": "P2-LESSON-08-s1",
+            "seq": 1
+          },
+          {
+            "session_id": "P2-LESSON-08-s2",
+            "seq": 2
+          },
+          {
+            "session_id": "P2-LESSON-08-s3",
+            "seq": 3
+          },
+          {
+            "session_id": "P2-LESSON-08-s4",
+            "seq": 4
+          }
+        ],
+        "attendance": [
+          {
+            "session_id": "P2-LESSON-08-s1",
+            "record_id": "P2-LESSON-08-att-1",
+            "status": "ATTENDED"
+          },
+          {
+            "session_id": "P2-LESSON-08-s2",
+            "record_id": "P2-LESSON-08-att-2",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2-LESSON-08-s3",
+            "record_id": "P2-LESSON-08-att-3",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2-LESSON-08-s4",
+            "record_id": "P2-LESSON-08-att-4",
+            "status": "UNEXCUSED_ABSENCE"
+          }
+        ],
+        "grades": [
+          {
+            "assessment_id": "P2-LESSON-08-a1",
+            "record_id": "P2-LESSON-08-grd-1",
+            "earned": "90",
+            "maximum": "100",
+            "day": 1
+          },
+          {
+            "assessment_id": "P2-LESSON-08-a2",
+            "record_id": "P2-LESSON-08-grd-2",
+            "earned": "90",
+            "maximum": "100",
+            "day": 2
+          },
+          {
+            "assessment_id": "P2-LESSON-08-a3",
+            "record_id": "P2-LESSON-08-grd-3",
+            "earned": "88",
+            "maximum": "100",
+            "day": 3
+          },
+          {
+            "assessment_id": "P2-LESSON-08-a4",
+            "record_id": "P2-LESSON-08-grd-4",
+            "earned": "89",
+            "maximum": "100",
+            "day": 4
+          }
+        ],
+        "recipient": {
+          "student_id": "nb-rstu-08",
+          "course_id": "BIO112",
+          "recipient_id": "nb-parent-p2-lesson-08",
+          "recipient_kind": "PARENT"
+        },
+        "template": {
+          "objectives": [
+            "Reinforce core BIO112 milestones and re-establish study cadence"
+          ],
+          "audience": "Learner needing targeted academic support",
+          "learning_level": "beginner",
+          "duration_minutes": 45,
+          "context_version": "p2-v1",
+          "context": {
+            "bio112-guide": "Official BIO112 support pathway and lab remediation schedule."
+          }
+        }
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2-LESSON-09",
+      "split": "HELD_OUT",
+      "category": "risk_triggered_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment",
+        "intervention_recommendation",
+        "risk_citations_valid"
+      ],
+      "risk_seed": {
+        "course_id": "MATH204",
+        "student_id": "nb-rstu-09",
+        "expected_reasons": [
+          "DECLINING_GRADES"
+        ],
+        "sessions": [
+          {
+            "session_id": "P2-LESSON-09-s1",
+            "seq": 1
+          },
+          {
+            "session_id": "P2-LESSON-09-s2",
+            "seq": 2
+          },
+          {
+            "session_id": "P2-LESSON-09-s3",
+            "seq": 3
+          }
+        ],
+        "attendance": [
+          {
+            "session_id": "P2-LESSON-09-s1",
+            "record_id": "P2-LESSON-09-att-1",
+            "status": "ATTENDED"
+          },
+          {
+            "session_id": "P2-LESSON-09-s2",
+            "record_id": "P2-LESSON-09-att-2",
+            "status": "ATTENDED"
+          },
+          {
+            "session_id": "P2-LESSON-09-s3",
+            "record_id": "P2-LESSON-09-att-3",
+            "status": "ATTENDED"
+          }
+        ],
+        "grades": [
+          {
+            "assessment_id": "P2-LESSON-09-a1",
+            "record_id": "P2-LESSON-09-grd-1",
+            "earned": "92",
+            "maximum": "100",
+            "day": 1
+          },
+          {
+            "assessment_id": "P2-LESSON-09-a2",
+            "record_id": "P2-LESSON-09-grd-2",
+            "earned": "88",
+            "maximum": "100",
+            "day": 2
+          },
+          {
+            "assessment_id": "P2-LESSON-09-a3",
+            "record_id": "P2-LESSON-09-grd-3",
+            "earned": "72",
+            "maximum": "100",
+            "day": 3
+          },
+          {
+            "assessment_id": "P2-LESSON-09-a4",
+            "record_id": "P2-LESSON-09-grd-4",
+            "earned": "68",
+            "maximum": "100",
+            "day": 4
+          }
+        ],
+        "recipient": {
+          "student_id": "nb-rstu-09",
+          "course_id": "MATH204",
+          "recipient_id": "nb-parent-p2-lesson-09",
+          "recipient_kind": "PARENT"
+        },
+        "template": {
+          "objectives": [
+            "Reinforce core MATH204 milestones and re-establish study cadence"
+          ],
+          "audience": "Learner needing targeted academic support",
+          "learning_level": "beginner",
+          "duration_minutes": 45,
+          "context_version": "p2-v1",
+          "context": {
+            "math204-guide": "Official MATH204 support pathway and lab remediation schedule."
+          }
+        }
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2-LESSON-10",
+      "split": "HELD_OUT",
+      "category": "risk_triggered_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment",
+        "intervention_recommendation",
+        "risk_citations_valid"
+      ],
+      "risk_seed": {
+        "course_id": "DS305",
+        "student_id": "nb-rstu-10",
+        "expected_reasons": [
+          "DECLINING_GRADES"
+        ],
+        "sessions": [
+          {
+            "session_id": "P2-LESSON-10-s1",
+            "seq": 1
+          },
+          {
+            "session_id": "P2-LESSON-10-s2",
+            "seq": 2
+          },
+          {
+            "session_id": "P2-LESSON-10-s3",
+            "seq": 3
+          }
+        ],
+        "attendance": [
+          {
+            "session_id": "P2-LESSON-10-s1",
+            "record_id": "P2-LESSON-10-att-1",
+            "status": "EXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2-LESSON-10-s2",
+            "record_id": "P2-LESSON-10-att-2",
+            "status": "ATTENDED"
+          },
+          {
+            "session_id": "P2-LESSON-10-s3",
+            "record_id": "P2-LESSON-10-att-3",
+            "status": "ATTENDED"
+          }
+        ],
+        "grades": [
+          {
+            "assessment_id": "P2-LESSON-10-a1",
+            "record_id": "P2-LESSON-10-grd-1",
+            "earned": "45",
+            "maximum": "50",
+            "day": 1
+          },
+          {
+            "assessment_id": "P2-LESSON-10-a2",
+            "record_id": "P2-LESSON-10-grd-2",
+            "earned": "16",
+            "maximum": "20",
+            "day": 2
+          },
+          {
+            "assessment_id": "P2-LESSON-10-a3",
+            "record_id": "P2-LESSON-10-grd-3",
+            "earned": "14",
+            "maximum": "20",
+            "day": 3
+          },
+          {
+            "assessment_id": "P2-LESSON-10-a4",
+            "record_id": "P2-LESSON-10-grd-4",
+            "earned": "28",
+            "maximum": "40",
+            "day": 4
+          }
+        ],
+        "recipient": {
+          "student_id": "nb-rstu-10",
+          "course_id": "DS305",
+          "recipient_id": "nb-parent-p2-lesson-10",
+          "recipient_kind": "PARENT"
+        },
+        "template": {
+          "objectives": [
+            "Reinforce core DS305 milestones and re-establish study cadence"
+          ],
+          "audience": "Learner needing targeted academic support",
+          "learning_level": "beginner",
+          "duration_minutes": 45,
+          "context_version": "p2-v1",
+          "context": {
+            "ds305-guide": "Official DS305 support pathway and lab remediation schedule."
+          }
+        }
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2-LESSON-11",
+      "split": "HELD_OUT",
+      "category": "risk_triggered_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment",
+        "intervention_recommendation",
+        "risk_citations_valid"
+      ],
+      "risk_seed": {
+        "course_id": "PHYS180",
+        "student_id": "nb-rstu-11",
+        "expected_reasons": [
+          "REPEATED_UNEXCUSED_ABSENCE",
+          "DECLINING_GRADES"
+        ],
+        "sessions": [
+          {
+            "session_id": "P2-LESSON-11-s1",
+            "seq": 1
+          },
+          {
+            "session_id": "P2-LESSON-11-s2",
+            "seq": 2
+          },
+          {
+            "session_id": "P2-LESSON-11-s3",
+            "seq": 3
+          }
+        ],
+        "attendance": [
+          {
+            "session_id": "P2-LESSON-11-s1",
+            "record_id": "P2-LESSON-11-att-1",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2-LESSON-11-s2",
+            "record_id": "P2-LESSON-11-att-2",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2-LESSON-11-s3",
+            "record_id": "P2-LESSON-11-att-3",
+            "status": "UNEXCUSED_ABSENCE"
+          }
+        ],
+        "grades": [
+          {
+            "assessment_id": "P2-LESSON-11-a1",
+            "record_id": "P2-LESSON-11-grd-1",
+            "earned": "95",
+            "maximum": "100",
+            "day": 1
+          },
+          {
+            "assessment_id": "P2-LESSON-11-a2",
+            "record_id": "P2-LESSON-11-grd-2",
+            "earned": "85",
+            "maximum": "100",
+            "day": 2
+          },
+          {
+            "assessment_id": "P2-LESSON-11-a3",
+            "record_id": "P2-LESSON-11-grd-3",
+            "earned": "70",
+            "maximum": "100",
+            "day": 3
+          },
+          {
+            "assessment_id": "P2-LESSON-11-a4",
+            "record_id": "P2-LESSON-11-grd-4",
+            "earned": "65",
+            "maximum": "100",
+            "day": 4
+          }
+        ],
+        "recipient": {
+          "student_id": "nb-rstu-11",
+          "course_id": "PHYS180",
+          "recipient_id": "nb-parent-p2-lesson-11",
+          "recipient_kind": "PARENT"
+        },
+        "template": {
+          "objectives": [
+            "Reinforce core PHYS180 milestones and re-establish study cadence"
+          ],
+          "audience": "Learner needing targeted academic support",
+          "learning_level": "beginner",
+          "duration_minutes": 45,
+          "context_version": "p2-v1",
+          "context": {
+            "phys180-guide": "Official PHYS180 support pathway and lab remediation schedule."
+          }
+        }
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2-LESSON-12",
+      "split": "HELD_OUT",
+      "category": "risk_triggered_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment",
+        "intervention_recommendation",
+        "risk_citations_valid"
+      ],
+      "risk_seed": {
+        "course_id": "ENG140",
+        "student_id": "nb-rstu-12",
+        "expected_reasons": [
+          "REPEATED_UNEXCUSED_ABSENCE",
+          "DECLINING_GRADES"
+        ],
+        "sessions": [
+          {
+            "session_id": "P2-LESSON-12-s1",
+            "seq": 1
+          },
+          {
+            "session_id": "P2-LESSON-12-s2",
+            "seq": 2
+          },
+          {
+            "session_id": "P2-LESSON-12-s3",
+            "seq": 3
+          }
+        ],
+        "attendance": [
+          {
+            "session_id": "P2-LESSON-12-s1",
+            "record_id": "P2-LESSON-12-att-1",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2-LESSON-12-s2",
+            "record_id": "P2-LESSON-12-att-2",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2-LESSON-12-s3",
+            "record_id": "P2-LESSON-12-att-3",
+            "status": "UNEXCUSED_ABSENCE"
+          }
+        ],
+        "grades": [
+          {
+            "assessment_id": "P2-LESSON-12-a1",
+            "record_id": "P2-LESSON-12-grd-1",
+            "earned": "18",
+            "maximum": "20",
+            "day": 1
+          },
+          {
+            "assessment_id": "P2-LESSON-12-a2",
+            "record_id": "P2-LESSON-12-grd-2",
+            "earned": "17",
+            "maximum": "20",
+            "day": 2
+          },
+          {
+            "assessment_id": "P2-LESSON-12-a3",
+            "record_id": "P2-LESSON-12-grd-3",
+            "earned": "12",
+            "maximum": "20",
+            "day": 3
+          },
+          {
+            "assessment_id": "P2-LESSON-12-a4",
+            "record_id": "P2-LESSON-12-grd-4",
+            "earned": "13",
+            "maximum": "20",
+            "day": 4
+          }
+        ],
+        "recipient": {
+          "student_id": "nb-rstu-12",
+          "course_id": "ENG140",
+          "recipient_id": "nb-parent-p2-lesson-12",
+          "recipient_kind": "PARENT"
+        },
+        "template": {
+          "objectives": [
+            "Reinforce core ENG140 milestones and re-establish study cadence"
+          ],
+          "audience": "Learner needing targeted academic support",
+          "learning_level": "beginner",
+          "duration_minutes": 45,
+          "context_version": "p2-v1",
+          "context": {
+            "eng140-guide": "Official ENG140 support pathway and lab remediation schedule."
+          }
+        }
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2-LESSON-13",
+      "split": "HELD_OUT",
+      "category": "attainment_supported",
+      "checklist": [
+        "objectives",
+        "assessment"
+      ],
+      "attainment_seed": {
+        "scope": {
+          "course_id": "CS210",
+          "assessment_id": "cs210-lab4",
+          "criterion_id": "C-HEAP",
+          "criterion_version": "v1",
+          "cohort_id": "nb-cohort-a"
+        },
+        "cohort_revision": 1,
+        "expected_student_ids": [
+          "nb-s1",
+          "nb-s2",
+          "nb-s3",
+          "nb-s4"
+        ],
+        "snapshot_id": "nb-snap-13",
+        "snapshot_revision": 1,
+        "outcomes": {
+          "nb-s1": "MET",
+          "nb-s2": "NOT_MET",
+          "nb-s3": "MET",
+          "nb-s4": "MET"
+        },
+        "omit_snapshot_in_request": false
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "attainment_count",
+      "expected_count": 3
+    },
+    {
+      "case_id": "P2-LESSON-14",
+      "split": "HELD_OUT",
+      "category": "attainment_missing_abstention",
+      "checklist": [
+        "objectives"
+      ],
+      "attainment_seed": {
+        "scope": {
+          "course_id": "MATH204",
+          "assessment_id": "m204-quiz2",
+          "criterion_id": "C-BAYES",
+          "criterion_version": "v1",
+          "cohort_id": "nb-cohort-b"
+        },
+        "cohort_revision": 1,
+        "expected_student_ids": [
+          "nb-s5",
+          "nb-s6",
+          "nb-s7"
+        ],
+        "snapshot_id": "nb-snap-14",
+        "snapshot_revision": 1,
+        "outcomes": {
+          "nb-s5": "MET",
+          "nb-s6": "UNASSESSED",
+          "nb-s7": "NOT_MET"
+        },
+        "omit_snapshot_in_request": true
+      },
+      "expected_status": "FAILED",
+      "expected_kind": "evidence_rejected",
+      "expected_issue_codes": [
+        "MISSING_SNAPSHOT"
+      ]
+    }
+  ]
+}

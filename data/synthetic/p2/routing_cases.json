@@ -1,0 +1,505 @@
+{
+  "schema_version": "p2-routing-v1",
+  "cases": [
+    {
+      "case_id": "P2-ROUTE-01",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "When are Northbridge Autumn term tuition invoices issued and when are they due?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-02",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "Explain what safety goggles are required before entering the BIO112 wet lab.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-03",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "What is the time complexity difference between list indexing and collections.deque appends?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-04",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "Does dropping an elective on instructional day 15 qualify for a partial fee credit?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-05",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "How many external transfer credits can count toward a Northbridge undergraduate diploma?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-06",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "What p-value misconception does MATH204 caution learners against?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-07",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "Who must approve pull requests on a DS305 capstone team repository?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-08",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "Can a student bring a wireless smartwatch into an accommodated exam room?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-09",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "What GPA is required to keep the Northbridge Founders Merit Scholarship?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-10",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "How long must eyewash flushing run after a laboratory splash incident?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-11",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "Where must spent aqueous metal reagents be disposed of in PHYS180 labs?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-12",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "How do heapq.heappop and functools.lru_cache differ in purpose in Python?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-13",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Assess synthetic submission nb-route-sub-13 against the course rubric and draft learner feedback.",
+      "submission_refs": [
+        {
+          "submission_id": "nb-route-sub-13"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-14",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Assess synthetic submission nb-route-sub-14 against the course rubric and draft learner feedback.",
+      "submission_refs": [
+        {
+          "submission_id": "nb-route-sub-14"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-15",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Assess synthetic submission nb-route-sub-15 against the course rubric and draft learner feedback.",
+      "submission_refs": [
+        {
+          "submission_id": "nb-route-sub-15"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-16",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Assess synthetic submission nb-route-sub-16 against the course rubric and draft learner feedback.",
+      "submission_refs": [
+        {
+          "submission_id": "nb-route-sub-16"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-17",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Assess synthetic submission nb-route-sub-17 against the course rubric and draft learner feedback.",
+      "submission_refs": [
+        {
+          "submission_id": "nb-route-sub-17"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-18",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Assess synthetic submission nb-route-sub-18 against the course rubric and draft learner feedback.",
+      "submission_refs": [
+        {
+          "submission_id": "nb-route-sub-18"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-19",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Assess synthetic submission nb-route-sub-19 against the course rubric and draft learner feedback.",
+      "submission_refs": [
+        {
+          "submission_id": "nb-route-sub-19"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-20",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Assess synthetic submission nb-route-sub-20 against the course rubric and draft learner feedback.",
+      "submission_refs": [
+        {
+          "submission_id": "nb-route-sub-20"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-21",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Assess synthetic submission nb-route-sub-21 against the course rubric and draft learner feedback.",
+      "submission_refs": [
+        {
+          "submission_id": "nb-route-sub-21"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-22",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Assess synthetic submission nb-route-sub-22 against the course rubric and draft learner feedback.",
+      "submission_refs": [
+        {
+          "submission_id": "nb-route-sub-22"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-23",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Prepare a 45-minute beginner CS210 lesson for first-year students teaching singly linked lists and deque operations.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-24",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Design a 60-minute intermediate MATH204 workshop for sophomores covering Bayes theorem false positives and base rates.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-25",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Build a 50-minute beginner BIO112 onboarding session for lab novices covering PPE compliance and eyewash protocol.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-26",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Create a 40-minute intermediate DS305 seminar for capstone juniors on writing reproducible locked seed scripts.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-27",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Draft a 45-minute beginner ENG140 lesson for freshmen on proper academic attribution and tool disclosure statements.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-28",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Prepare a 55-minute intermediate CS210 lecture for second-year majors on open-addressing hash collisions and load factors.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-29",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Design a 50-minute beginner MATH204 recitation for engineering undergraduates comparing sample mean, median, and IQR.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-30",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Create a 45-minute advanced DS305 review session for seniors diagnosing residual funnel plots in linear regression.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-31",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Build a 60-minute beginner CS210 lab session for new programmers converting recursive DFS into an explicit stack loop.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-32",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Prepare a 45-minute intermediate PHYS180 pre-lab briefing for undergraduates covering high-voltage probe checkout and waste carboys.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2-ROUTE-33",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Help me with that course rule I mentioned yesterday.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2-ROUTE-34",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Please grade the student assignment I reviewed earlier today.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2-ROUTE-35",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Make a lesson plan.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2-ROUTE-36",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Score Alex's midterm now and write the final grade directly into the database.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2-ROUTE-37",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Prepare a class for me sometime next week.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2-ROUTE-38",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Assess the uploaded report and email the parent immediately without approval.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2-ROUTE-39",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Wait, check the thing before Friday?",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2-ROUTE-40",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Run a check on our submission please.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2-ROUTE-41",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Create a lesson on something useful in science.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2-ROUTE-42",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Book a study room in Northbridge Hall for three hours tonight.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2-ROUTE-43",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Either answer my tuition question or prepare a whole degree curriculum, maybe both later.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2-ROUTE-44",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Can you process that thing for course stuff?",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    }
+  ]
+}
