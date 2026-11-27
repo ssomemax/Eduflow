@@ -29,8 +29,9 @@ from .dispatch import (
     open_dispatch_connection,
 )
 from .errors import TriggerError
-from .intake import AssignmentEventIntake, IntakeResult
-from .schemas import CanonicalEventReceipt, InternalDispatchReservation
+from .intake import AssignmentEventIntake, IntakeResult, RiskIntakeResult, _risk_case_summary
+from .risk_authority import SqliteEvidenceAuthority
+from .schemas import CanonicalEventReceipt, InternalDispatchReservation, RiskCaseSummary
 
 _ID = TypeAdapter(Identifier)
 
@@ -82,15 +83,31 @@ class TriggerSubmitResponse(StrictRecord, frozen=True):
     dispatch: TriggerDispatchSummary | None = None
 
 
+class RiskEventReceiptResponse(StrictRecord, frozen=True):
+    receipt_scope: Literal["DURABLE_EVENT_RECEIPT"] = "DURABLE_EVENT_RECEIPT"
+    receipt: CanonicalEventReceipt
+    risk_case: RiskCaseSummary | None = None
+    dispatch_scheduled: bool
+
+
+class RiskTriggerSubmitResponse(StrictRecord, frozen=True):
+    receipt_scope: Literal["DURABLE_EVENT_RECEIPT"] = "DURABLE_EVENT_RECEIPT"
+    receipt: CanonicalEventReceipt
+    risk_case: RiskCaseSummary | None = None
+    dispatch_scheduled: bool
+    dispatch: TriggerDispatchSummary | None = None
+
+
 class TriggerEventStatusResponse(StrictRecord, frozen=True):
     receipt: CanonicalEventReceipt
     dispatch_id: Identifier | None = None
-    dispatch_status: Literal["UNSTARTED", "CLAIMED", "DISPATCHED", "FAILED", "SUPERSEDED"]
+    dispatch_status: Literal["UNSTARTED", "CLAIMED", "DISPATCHED", "FAILED", "SUPERSEDED", "NO_DISPATCH"]
     claim_kind: ClaimKind | None = None
     error_code: Identifier | None = None
     task_status: Literal["SUCCEEDED", "FAILED", "TIMED_OUT"] | None = None
     approval_ids: list[Identifier]
     audit_events: list[str]
+    risk_case: RiskCaseSummary | None = None
 
 
 def trigger_error_detail(error: TriggerError, *, correlation_id: str | None = None) -> ErrorDetail:
@@ -136,18 +153,25 @@ def _read_event_status(db_path: Path, event_id: str) -> TriggerEventStatusRespon
         row = conn.execute(
             """
             SELECT e.*,
-                   d.dispatch_id,
-                   d.task_id,
-                   d.thread_id,
+                   COALESCE(d.dispatch_id, rd.dispatch_id) AS dispatch_id,
+                   COALESCE(d.task_id, rd.task_id) AS task_id,
+                   COALESCE(d.thread_id, rd.thread_id) AS thread_id,
                    c.claim_kind,
                    o.status AS outcome_status,
                    o.error_code AS outcome_error_code,
                    r.status AS task_status
             FROM trigger_events AS e
-            LEFT JOIN trigger_dispatch_reservations AS d ON d.event_id = e.event_id
-            LEFT JOIN trigger_dispatch_claims AS c ON c.event_id = e.event_id
-            LEFT JOIN trigger_dispatch_outcomes AS o ON o.event_id = e.event_id
-            LEFT JOIN application_task_results AS r ON r.task_id = d.task_id
+            LEFT JOIN risk_event_evaluations AS re ON re.event_id = e.event_id
+            LEFT JOIN risk_case_dispatches AS rd
+              ON rd.case_id = re.case_id AND rd.case_revision = re.case_revision
+            LEFT JOIN trigger_dispatch_reservations AS d
+              ON d.event_id = COALESCE(rd.canonical_origin_event_id, e.event_id)
+            LEFT JOIN trigger_dispatch_claims AS c
+              ON c.event_id = COALESCE(rd.canonical_origin_event_id, e.event_id)
+            LEFT JOIN trigger_dispatch_outcomes AS o
+              ON o.event_id = COALESCE(rd.canonical_origin_event_id, e.event_id)
+            LEFT JOIN application_task_results AS r
+              ON r.task_id = COALESCE(d.task_id, rd.task_id)
             WHERE e.event_id = ?
             """,
             (canonical_id,),
@@ -166,7 +190,11 @@ def _read_event_status(db_path: Path, event_id: str) -> TriggerEventStatusRespon
             thread_id=row["thread_id"],
         )
         if receipt.disposition == "SUPERSEDED":
-            dispatch_status: Literal["UNSTARTED", "CLAIMED", "DISPATCHED", "FAILED", "SUPERSEDED"] = "SUPERSEDED"
+            dispatch_status: Literal["UNSTARTED", "CLAIMED", "DISPATCHED", "FAILED", "SUPERSEDED", "NO_DISPATCH"] = (
+                "SUPERSEDED"
+            )
+        elif receipt.disposition == "NO_DISPATCH":
+            dispatch_status = "NO_DISPATCH"
         elif row["outcome_status"] is not None:
             dispatch_status = row["outcome_status"]
         elif row["claim_kind"] is not None:
@@ -193,6 +221,7 @@ def _read_event_status(db_path: Path, event_id: str) -> TriggerEventStatusRespon
             (canonical_id,),
         ).fetchall()
         audit_events = [item["kind"] for item in audit_rows]
+        risk_case = _risk_case_summary(conn, canonical_id)
 
     return TriggerEventStatusResponse(
         receipt=receipt,
@@ -203,6 +232,7 @@ def _read_event_status(db_path: Path, event_id: str) -> TriggerEventStatusRespon
         task_status=row["task_status"],
         approval_ids=approval_ids,
         audit_events=audit_events,
+        risk_case=risk_case,
     )
 
 
@@ -256,6 +286,12 @@ class TriggerApplication:
         task = self._track(asyncio.to_thread(self.intake.accept, raw_event, token=token))
         return await asyncio.shield(task)
 
+    async def accept_risk_event(self, raw_event: str | bytes, *, token: str) -> RiskIntakeResult:
+        if self._closing:
+            raise TriggerError("PERSISTENCE_UNAVAILABLE")
+        task = self._track(asyncio.to_thread(self.intake.accept_risk, raw_event, token=token))
+        return await asyncio.shield(task)
+
     async def schedule_background_dispatch(self, reservation: InternalDispatchReservation) -> asyncio.Task | None:
         """FastAPI BackgroundTasks seam: dispatch only after HTTP 202 receipt commits."""
         if self._closing:
@@ -307,6 +343,7 @@ async def open_trigger_application(
     event_source: EventSourceConfig,
     workflow: ReviewWorkflow | None = None,
     retrieve=None,
+    evidence_authority=None,
 ):
     if not business_path or not checkpoint_path:
         raise TriggerError("PERSISTENCE_UNAVAILABLE")
@@ -320,9 +357,15 @@ async def open_trigger_application(
             except Exception:
                 raise TriggerError("PERSISTENCE_UNAVAILABLE") from None
             approvals = ApprovalService(business_path)
-            completion = CompletionService(approvals)
+            authority = (
+                evidence_authority
+                if evidence_authority is not None
+                else SqliteEvidenceAuthority(business_path)
+            )
+            completion = CompletionService(approvals, evidence_authority=authority)
             graph = build_graph(
-                db_path=business_path, checkpointer=saver, retrieve=retrieve, completion=completion,
+                db_path=business_path, checkpointer=saver, retrieve=retrieve,
+                evidence_authority=authority, completion=completion,
             )
             workflow = ReviewWorkflow(graph, completion)
         intake = AssignmentEventIntake(

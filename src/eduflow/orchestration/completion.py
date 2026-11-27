@@ -15,7 +15,9 @@ from eduflow.approval.service import ApprovalService, _now
 from eduflow.workers.evidence_gate import check_evidence, count_met, validate_risk_context
 from eduflow.workers.grading import validate_grading_draft
 from eduflow.workers.lesson_preparation import _build_citation_catalog
-from eduflow.workers.specialist_schemas import GradingDraft, GradingOutcome, GradingRequest, LessonResult, RuleViolation
+from eduflow.workers.specialist_schemas import (
+    GradingDraft, GradingOutcome, GradingRequest, LessonRequest, LessonResult, RuleViolation,
+)
 
 from .schemas import SafeGraphError, TaskSnapshot, WorkerResult
 
@@ -92,6 +94,55 @@ def _proposals(task, admitted, grade):
     return proposals
 
 
+def _risk_proposals(conn: sqlite3.Connection, task: TaskSnapshot, admitted, lesson: LessonResult) -> list[ProposedAction]:
+    req = task.input
+    assert isinstance(req, LessonRequest) and req.risk_context is not None
+    if admitted["recipient_json"] is None or lesson.intervention_message_draft is None:
+        return []
+    risk = req.risk_context
+    row = conn.execute(
+        """
+        SELECT c.current_case_revision, r.qualifies, r.policy_version, r.evidence_fingerprint
+        FROM risk_cases AS c
+        JOIN risk_case_revisions AS r
+          ON r.case_id = c.case_id AND r.case_revision = c.current_case_revision
+        WHERE c.case_id = ?
+        """,
+        (risk.case_id,),
+    ).fetchone()
+    if row is None:
+        raise ApprovalServiceError("RISK_AUTHORITY_UNAVAILABLE")
+    if (
+        row["current_case_revision"] != risk.case_revision
+        or row["qualifies"] != 1
+        or row["policy_version"] != risk.policy_version
+    ):
+        raise ApprovalServiceError("STALE_TARGET")
+    target = MessageTarget.model_validate_json(admitted["recipient_json"])
+    return [
+        ProposedAction.model_validate(
+            dict(
+                action_id=str(uuid5(NAMESPACE_URL, f"eduflow:completion:risk_message:{task.task_id}")),
+                correlation_id=admitted["correlation_id"],
+                origin_type="TASK",
+                origin_id=task.task_id,
+                proposal_key="risk_message",
+                action_type="RELEASE_MESSAGE",
+                target=target,
+                payload=dict(body=lesson.intervention_message_draft),
+                preconditions=dict(
+                    kind="risk_intervention",
+                    case_id=risk.case_id,
+                    case_revision=risk.case_revision,
+                    evidence_fingerprint=row["evidence_fingerprint"],
+                    policy_version=row["policy_version"],
+                ),
+                reason="Review the proposed academic-risk intervention message before release.",
+            )
+        )
+    ]
+
+
 class CompletionService:
     def __init__(self, approvals: ApprovalService, *, evidence_authority=None):
         self.approvals = approvals
@@ -127,8 +178,13 @@ class CompletionService:
             recipient = MessageTarget.model_validate(recipient.model_dump()) if recipient is not None else None
         except (AttributeError, ValidationError):
             raise ApprovalServiceError("INVALID_TASK_SPEC") from None
+        is_risk_lesson = (
+            task.worker_type == "LESSON_PREPARATION"
+            and isinstance(task.input, LessonRequest)
+            and task.input.risk_context is not None
+        )
         if task.worker_type == "UNKNOWN" or task.position > 9 or (
-            recipient is not None and task.worker_type != "ASSIGNMENT_GRADING"
+            recipient is not None and task.worker_type != "ASSIGNMENT_GRADING" and not is_risk_lesson
         ):
             raise ApprovalServiceError("INVALID_TASK_SPEC")
         if conn.execute("SELECT 1 FROM admitted_completion_tasks WHERE thread_id=? AND started=1",
@@ -142,8 +198,18 @@ class CompletionService:
                 WHERE (student_id,course_id,assignment_id) = (?, ?, ?)
             """, _scope(task.input)).fetchone()
             revision = grade[0] if grade else None
+        recipient_scope = (
+            _scope(task.input)[:2]
+            if isinstance(task.input, GradingRequest)
+            else (
+                (task.input.risk_context.student_id, task.input.risk_context.course_id)
+                if is_risk_lesson
+                else None
+            )
+        )
         if recipient is not None and (
-            (recipient.student_id, recipient.course_id) != _scope(task.input)[:2]
+            recipient_scope is None
+            or (recipient.student_id, recipient.course_id) != recipient_scope
             or not conn.execute("""
                 SELECT 1 FROM approved_synthetic_recipients WHERE
                 (student_id,course_id,recipient_id,recipient_kind) = (?, ?, ?, ?)
@@ -213,11 +279,23 @@ class CompletionService:
                 INSERT INTO application_task_results (task_id,candidate_sha256,outcome_json,status,completed_at)
                 VALUES (?, ?, ?, ?, ?)
             """, (task.task_id, candidate, _encode(canonical), canonical.status, now))
+            proposals: list[ProposedAction] = []
             if canonical.status == "SUCCEEDED" and task.worker_type == "ASSIGNMENT_GRADING":
                 try:
                     proposals = _proposals(task, admitted, canonical.output.result)
                 except ValidationError:
                     raise ApprovalServiceError("INVALID_PROPOSAL") from None
+            elif (
+                canonical.status == "SUCCEEDED"
+                and task.worker_type == "LESSON_PREPARATION"
+                and isinstance(task.input, LessonRequest)
+                and task.input.risk_context is not None
+            ):
+                try:
+                    proposals = _risk_proposals(conn, task, admitted, canonical.output)
+                except ValidationError:
+                    raise ApprovalServiceError("INVALID_PROPOSAL") from None
+            if proposals:
                 conn.execute("""
                     INSERT INTO accepted_approval_tasks (task_id,correlation_id,thread_id,worker_type,proposals_json)
                     VALUES (?, ?, ?, ?, ?)
@@ -273,6 +351,8 @@ class CompletionService:
                 if self.evidence_authority is None:
                     raise ApprovalServiceError("INVALID_WORKER_RESULT")
                 risk = validate_risk_context(task.input, self.evidence_authority)
+            elif result.output.intervention_message_draft is not None:
+                raise ApprovalServiceError("INVALID_WORKER_RESULT")
             catalog = _build_citation_catalog(task.input.context, risk)
             if any(not set(step.evidence_refs) <= catalog.keys() for step in result.output.completed_steps):
                 raise ApprovalServiceError("INVALID_WORKER_RESULT")

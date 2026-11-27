@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from eduflow.approval.application import ErrorResponse
 from eduflow.triggers.application import (
     AssignmentEventReceiptResponse,
+    RiskEventReceiptResponse,
     TriggerApplication,
     TriggerEventStatusResponse,
     trigger_error_detail,
@@ -75,6 +76,25 @@ async def submit_assignment_event(
     if reservation is not None:
         background_tasks.add_task(application.schedule_background_dispatch, reservation)
     return AssignmentEventReceiptResponse(receipt=receipt, dispatch_scheduled=reservation is not None)
+
+
+@router.post("/triggers/academic-risk", status_code=202)
+async def submit_risk_event(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    bound: BoundEvent,
+) -> RiskEventReceiptResponse:
+    application, token = bound
+    application.intake._authorize(token)
+    raw_body = await request.body()
+    if len(raw_body) > _MAX_EVENT_BYTES:
+        raise TriggerError("INVALID_EVENT")
+    receipt, reservation, risk_case = await application.accept_risk_event(raw_body, token=token)
+    if reservation is not None:
+        background_tasks.add_task(application.schedule_background_dispatch, reservation)
+    return RiskEventReceiptResponse(
+        receipt=receipt, risk_case=risk_case, dispatch_scheduled=reservation is not None,
+    )
 
 
 @router.get("/triggers/events/{event_id}")

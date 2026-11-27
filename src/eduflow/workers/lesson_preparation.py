@@ -11,7 +11,13 @@ from eduflow.storage import sqlite_store as store
 from .evidence_gate import EvidenceAuthority, EvidenceAuthorityError, check_evidence, count_met, validate_risk_context
 from .rejection_metadata import SemanticOutputError
 from .specialist_runtime import WorkerSession, bounded_integer
-from .specialist_schemas import LessonPlan, LessonRequest, LessonResult, RiskEvidenceRef, RiskPreparationContext, StepResult
+from .specialist_schemas import (
+    LessonPlan, LessonRequest, LessonResult, RiskEvidenceRef, RiskPreparationContext, StepResult, Text,
+)
+
+
+class _RiskStepResult(StepResult):
+    intervention_message_draft: Text | None = None
 
 
 _RISK_CITATION_PREFIX = "risk:"
@@ -65,7 +71,9 @@ def preserve_completed(previous: LessonPlan, revised: LessonPlan, completed: dic
     return retained
 
 
-def validate_step(result: StepResult, plan: LessonPlan, current, citation_catalog) -> None:
+def validate_step(
+    result: StepResult, plan: LessonPlan, current, citation_catalog, *, allow_risk_message: bool = False,
+) -> None:
     if result.step_id != current.step_id or result.plan_revision != plan.revision:
         fields = ("step_id",) if result.step_id != current.step_id else ("plan_revision",)
         raise SemanticOutputError("Step result has an invalid identity or revision", *fields)
@@ -75,6 +83,9 @@ def validate_step(result: StepResult, plan: LessonPlan, current, citation_catalo
         raise SemanticOutputError("Successful step contains unresolved issues", "issues")
     if result.status == "recoverable_failure" and not result.issues:
         raise SemanticOutputError("Recoverable failure needs explicit issues", "issues")
+    if not allow_risk_message and getattr(result, "intervention_message_draft", None) is not None:
+        raise SemanticOutputError("Only risk-triggered lesson preparation may draft an intervention message",
+                                  "intervention_message_draft")
 
 
 async def propose_plan(run, client, request, max_steps, previous, completed, issues, citation_catalog):
@@ -168,12 +179,20 @@ async def run_lesson(
     citation_catalog = _build_citation_catalog(request.context, trusted)
     attempts, replans = 0, 0
     completed = {}
+    risk_drafts: dict[str, str] = {}
     with WorkerSession(
         db_path, "LESSON_PREPARATION", request, run_id, 1 + max_replans + max_step_attempts,
     ) as run:
         async with httpx.AsyncClient(timeout=run.timeout) as client:
             plan = await propose_plan(run, client, request, max_plan_steps, None, completed, [], citation_catalog)
             reason = "COMPLETE"
+            risk_guidance = (
+                "Address all pinned risk reason codes in the intervention recommendation using only cited risk: "
+                "entries; do not recalculate risk rules. Optionally populate intervention_message_draft when "
+                "proposing an intervention message for teacher review."
+                if trusted is not None
+                else None
+            )
             while len(completed) < len(plan.steps):
                 if attempts >= max_step_attempts:
                     reason = "MAX_STEP_ATTEMPTS_REACHED"
@@ -183,7 +202,7 @@ async def run_lesson(
                     "step_id": current.step_id, "revision": plan.revision, "attempt": attempts + 1,
                 })
                 attempts += 1
-                result = await run.call(client, "lesson step", StepResult, {
+                step_payload = {
                     "request": request.model_dump(mode="json"), "plan": plan.model_dump(),
                     "step": current.model_dump(),
                     "citation_catalog": citation_catalog,
@@ -206,19 +225,33 @@ async def run_lesson(
                     "completed_results": [
                         value.model_dump() for value in completed.values()
                     ],
-                })
+                }
+                if risk_guidance is not None:
+                    step_payload["risk_guidance"] = risk_guidance
+                step_schema = _RiskStepResult if trusted is not None else StepResult
+                result = await run.call(client, "lesson step", step_schema, step_payload)
                 try:
-                    validate_step(result, plan, current, citation_catalog)
+                    validate_step(
+                        result, plan, current, citation_catalog, allow_risk_message=trusted is not None,
+                    )
                 except InvalidModelResponseError as error:
-                    run.reject_output("semantic", StepResult, {
+                    run.reject_output("semantic", step_schema, {
                         "status": result.status, "failure_code": result.failure_code,
                     }, error)
                     raise
-                run.event("STEP_RESULT", {"attempt": attempts, "result": result.model_dump()})
-                if result.status == "succeeded":
-                    completed[current.step_id] = result
+                draft = getattr(result, "intervention_message_draft", None)
+                plain_step = (
+                    StepResult.model_validate(result.model_dump(exclude={"intervention_message_draft"}))
+                    if isinstance(result, _RiskStepResult)
+                    else result
+                )
+                run.event("STEP_RESULT", {"attempt": attempts, "result": plain_step.model_dump()})
+                if plain_step.status == "succeeded":
+                    completed[current.step_id] = plain_step
+                    if draft is not None:
+                        risk_drafts[current.step_id] = draft
                     continue
-                if result.failure_code == "INSUFFICIENT_EVIDENCE":
+                if plain_step.failure_code == "INSUFFICIENT_EVIDENCE":
                     reason = "INSUFFICIENT_EVIDENCE"
                     break
                 if attempts >= max_step_attempts:
@@ -228,7 +261,7 @@ async def run_lesson(
                     reason = "MAX_REPLANS_REACHED"
                     break
                 revised = await propose_plan(
-                    run, client, request, max_plan_steps, plan, completed, result.issues, citation_catalog,
+                    run, client, request, max_plan_steps, plan, completed, plain_step.issues, citation_catalog,
                 )
                 completed = preserve_completed(plan, revised, completed)
                 run.event("REPLAN_APPLIED", {
@@ -238,11 +271,15 @@ async def run_lesson(
                 replans += 1
                 plan = revised
         complete = len(completed) == len(plan.steps)
+        ordered_steps = [completed[step.step_id] for step in plan.steps if step.step_id in completed]
+        kept_drafts = [risk_drafts[step.step_id] for step in ordered_steps if step.step_id in risk_drafts]
+        intervention_draft = kept_drafts[-1] if complete and trusted is not None and kept_drafts else None
         outcome = LessonResult(
             run_id=run.run_id, complete=complete, needs_teacher_review=not complete,
             termination_reason=reason, plan=plan,
-            completed_steps=[completed[step.step_id] for step in plan.steps if step.step_id in completed],
+            completed_steps=ordered_steps,
             step_attempts=attempts, replans=replans, usage=run.usage,
+            intervention_message_draft=intervention_draft,
         )
         run.finish("SUCCEEDED" if complete else "INCOMPLETE", reason, outcome)
         return outcome

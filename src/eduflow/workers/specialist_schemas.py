@@ -357,6 +357,7 @@ class LessonResult(StrictRecord):
     usage: TokenUsage
     attainment_result: AttainmentCountResult | None = None
     evidence_issues: list[EvidenceIssue] = Field(default_factory=list, max_length=100)
+    intervention_message_draft: Text | None = None
 
     @model_validator(mode="after")
     def validate_kind(self):
@@ -377,6 +378,7 @@ class LessonResult(StrictRecord):
         if (
             self.plan is not None or self.completed_steps or self.step_attempts or self.replans
             or not self.needs_teacher_review
+            or self.intervention_message_draft is not None
             or (self.usage.input_tokens, self.usage.output_tokens) != (None, None)
         ):
             raise ValueError("Evidence outcomes require review and have no plan or model work")

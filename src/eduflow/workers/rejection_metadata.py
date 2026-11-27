@@ -24,6 +24,11 @@ _FIELD_PATHS = {
         "step_id", "plan_revision", "status", "content", "evidence_refs",
         "evidence_refs.*", "issues", "issues.*", "failure_code",
     }),
+    "_RiskStepResult": frozenset({
+        "step_id", "plan_revision", "status", "content", "evidence_refs",
+        "evidence_refs.*", "issues", "issues.*", "failure_code",
+        "intervention_message_draft",
+    }),
     "GradingDraft": frozenset({
         "submission_id", "submission_revision", "rubric_id", "rubric_version",
         "rubric_assessments", "rubric_assessments.*", "rubric_assessments.*.criterion_id",
@@ -82,7 +87,7 @@ def build_rejection_metadata(
             for key, value in usage.model_dump().items()
         },
     }
-    if schema.__name__ == "StepResult" and type(payload) is dict:
+    if schema.__name__ in ("StepResult", "_RiskStepResult") and type(payload) is dict:
         for key, allowed in (
             ("status", ("succeeded", "recoverable_failure")),
             ("failure_code", ("INSUFFICIENT_EVIDENCE", None)),

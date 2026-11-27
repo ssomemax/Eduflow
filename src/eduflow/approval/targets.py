@@ -2,6 +2,9 @@
 from sqlite3 import Connection
 from uuid import uuid4
 
+from eduflow.triggers.errors import TriggerError
+from eduflow.triggers.risk_sources import evaluate_enrollment_risk
+
 from .errors import ApprovalServiceError
 from .schemas import (
     GradeEffect, GradePreconditions, LessonMessagePreconditions,
@@ -33,11 +36,62 @@ def _recipient_scope(target: MessageTarget):
     return target.student_id, target.course_id, target.recipient_id, target.recipient_kind
 
 
+def _validate_risk_message(conn: Connection, target: MessageTarget, pre: RiskMessagePreconditions) -> None:
+    row = conn.execute(
+        """
+        SELECT c.case_id, c.enrollment_id, c.student_id, c.course_id, c.current_case_revision,
+               r.qualifies, r.policy_version, r.evidence_fingerprint,
+               e.cutoff_at AS enrollment_cutoff_at, e.policy_version AS enrollment_policy_version
+        FROM risk_cases AS c
+        JOIN risk_case_revisions AS r
+          ON r.case_id = c.case_id AND r.case_revision = c.current_case_revision
+        JOIN risk_enrollments AS e ON e.enrollment_id = c.enrollment_id
+        WHERE c.case_id = ?
+        """,
+        (pre.case_id,),
+    ).fetchone()
+    if row is None:
+        raise ApprovalServiceError("RISK_AUTHORITY_UNAVAILABLE")
+    if not conn.execute(
+        """
+        SELECT 1 FROM approved_synthetic_recipients
+        WHERE (student_id, course_id, recipient_id, recipient_kind) = (?, ?, ?, ?)
+        """,
+        _recipient_scope(target),
+    ).fetchone():
+        raise ApprovalServiceError("STALE_TARGET")
+    if (
+        (row["student_id"], row["course_id"]) != (target.student_id, target.course_id)
+        or row["current_case_revision"] != pre.case_revision
+        or row["qualifies"] != 1
+        or row["policy_version"] != pre.policy_version
+        or row["evidence_fingerprint"] != pre.evidence_fingerprint
+    ):
+        raise ApprovalServiceError("STALE_TARGET")
+    try:
+        live = evaluate_enrollment_risk(
+            conn,
+            row["enrollment_id"],
+            max_evidence_revision=None,
+            cutoff_at=row["enrollment_cutoff_at"],
+            policy_version=row["enrollment_policy_version"],
+        )
+    except TriggerError:
+        raise ApprovalServiceError("RISK_AUTHORITY_UNAVAILABLE") from None
+    if (
+        not live.qualifies
+        or live.policy_version != pre.policy_version
+        or live.evidence_fingerprint != pre.evidence_fingerprint
+    ):
+        raise ApprovalServiceError("STALE_TARGET")
+
+
 def _validate_message(conn, proposal):
     target = proposal.target
     pre = proposal.preconditions
     if isinstance(pre, RiskMessagePreconditions):
-        raise ApprovalServiceError("RISK_AUTHORITY_UNAVAILABLE")
+        _validate_risk_message(conn, target, pre)
+        return
     if not conn.execute("""
         SELECT 1 FROM approved_synthetic_recipients
         WHERE (student_id, course_id, recipient_id, recipient_kind) = (?, ?, ?, ?)

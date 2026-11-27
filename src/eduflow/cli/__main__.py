@@ -14,6 +14,7 @@ from eduflow.approval.application import (
 )
 from eduflow.approval.errors import ApprovalServiceError
 from eduflow.triggers.application import (
+    RiskTriggerSubmitResponse,
     TriggerDispatchSummary,
     TriggerSubmitResponse,
     event_source_config,
@@ -40,10 +41,13 @@ def _arguments(argv):
         command = commands.add_parser(name)
         command.add_argument("identity", metavar="ACTION_ID" if name == "execute" else "APPROVAL_ID")
 
-    trigger = groups.add_parser("trigger", help="Ingest, inspect, or manually recover assignment events")
+    trigger = groups.add_parser("trigger", help="Ingest, inspect, or manually recover trigger events")
     trigger_commands = trigger.add_subparsers(dest="command", required=True)
     submit = trigger_commands.add_parser("submit", help="Ingest an assignment event from stdin")
     submit.add_argument("--no-dispatch", action="store_true", help="Record durable intake receipt without dispatching")
+
+    submit_risk = trigger_commands.add_parser("submit-risk", help="Ingest a STUDENT_RISK event from stdin")
+    submit_risk.add_argument("--no-dispatch", action="store_true", help="Record durable intake receipt without dispatching")
 
     status = trigger_commands.add_parser("status", help="Inspect canonical event and local dispatch status")
     status.add_argument("event_id", metavar="EVENT_ID")
@@ -133,6 +137,20 @@ async def _run_trigger(args):
             return TriggerSubmitResponse(
                 receipt=receipt, dispatch_scheduled=scheduled, dispatch=summary,
             )
+        if args.command == "submit-risk":
+            application.intake._authorize(token)
+            raw_body = sys.stdin.read(300_001)
+            if len(raw_body) > 300_000:
+                raise TriggerError("INVALID_EVENT")
+            receipt, reservation, risk_case = await application.accept_risk_event(raw_body, token=token)
+            summary = None
+            scheduled = False
+            if not args.no_dispatch and reservation is not None:
+                scheduled = True
+                summary = await application.dispatch_now(reservation)
+            return RiskTriggerSubmitResponse(
+                receipt=receipt, risk_case=risk_case, dispatch_scheduled=scheduled, dispatch=summary,
+            )
         if args.command == "status":
             return await application.get_event_status(args.event_id, token=token)
         return await application.recover_unstarted(
@@ -163,7 +181,7 @@ def main(argv=None) -> int:
     print(result.model_dump_json())
     if isinstance(result, DecisionResponse) and result.continuation_error is not None:
         return 1
-    if isinstance(result, TriggerSubmitResponse) and result.dispatch is not None and result.dispatch.status == "FAILED":
+    if isinstance(result, (TriggerSubmitResponse, RiskTriggerSubmitResponse)) and result.dispatch is not None and result.dispatch.status == "FAILED":
         return 1
     if isinstance(result, TriggerDispatchSummary) and result.status == "FAILED":
         return 1

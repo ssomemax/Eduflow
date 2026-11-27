@@ -18,7 +18,7 @@ from eduflow.approval.schemas import Identifier
 from eduflow.orchestration.review import ReviewProgress, ReviewWorkflow
 from eduflow.orchestration.schemas import GraphRequest, TaskSnapshot
 from eduflow.storage.sqlite_store import DatabasePath
-from eduflow.workers.specialist_schemas import GradingRequest
+from eduflow.workers.specialist_schemas import GradingRequest, LessonRequest
 
 from .errors import TriggerError
 from .schemas import InternalDispatchReservation
@@ -28,6 +28,14 @@ _IDENTIFIER = TypeAdapter(Identifier)
 ClaimKind = Literal["PRIMARY", "MANUAL_RECOVERY"]
 ClaimStatus = Literal["CLAIMED", "ALREADY_CLAIMED", "OWNER_MISMATCH", "NOT_FOUND"]
 DispatchStatus = Literal["DISPATCHED", "ALREADY_CLAIMED", "OWNER_MISMATCH", "NOT_FOUND", "FAILED"]
+
+
+def _is_valid_trigger_task(task: TaskSnapshot) -> bool:
+    if task.worker_type == "ASSIGNMENT_GRADING":
+        return isinstance(task.input, GradingRequest)
+    if task.worker_type == "LESSON_PREPARATION":
+        return isinstance(task.input, LessonRequest) and task.input.risk_context is not None
+    return False
 
 
 @dataclass(frozen=True)
@@ -44,11 +52,10 @@ class ClaimResult:
             if (
                 self.reservation is None
                 or self.task is None
-                or self.task.worker_type != "ASSIGNMENT_GRADING"
-                or not isinstance(self.task.input, GradingRequest)
+                or not _is_valid_trigger_task(self.task)
                 or self.claim_kind not in ("PRIMARY", "MANUAL_RECOVERY")
             ):
-                raise ValueError("Claimed result requires a reservation, grading TaskSnapshot, and claim_kind")
+                raise ValueError("Claimed result requires a reservation, trigger TaskSnapshot, and claim_kind")
         elif self.task is not None or self.claim_kind is not None:
             raise ValueError("Non-claimed result cannot carry a task snapshot or claim_kind")
 
@@ -124,6 +131,19 @@ def build_grading_graph_request(task: TaskSnapshot) -> GraphRequest:
         intent="GRADING",
         grading_requests=[task.input.model_copy(deep=True)],
     )
+
+
+def build_trigger_graph_request(task: TaskSnapshot) -> GraphRequest:
+    """Build a typed GraphRequest directly from a trusted grading or risk-lesson TaskSnapshot."""
+    if task.worker_type == "ASSIGNMENT_GRADING":
+        return build_grading_graph_request(task)
+    if task.worker_type == "LESSON_PREPARATION" and isinstance(task.input, LessonRequest) and task.input.risk_context is not None:
+        return GraphRequest(
+            request_id=task.request_id,
+            intent="LESSON_PREP",
+            lesson_request=task.input.model_copy(deep=True),
+        )
+    raise TriggerError("INVALID_DISPATCH_RESERVATION")
 
 
 def record_dispatch_outcome(
@@ -241,8 +261,7 @@ def _load_trusted_task(conn: sqlite3.Connection, reservation: InternalDispatchRe
     if (
         task.task_id != reservation.task_id
         or task.request_id != reservation.event_id
-        or task.worker_type != "ASSIGNMENT_GRADING"
-        or not isinstance(task.input, GradingRequest)
+        or not _is_valid_trigger_task(task)
     ):
         raise TriggerError("PERSISTENCE_UNAVAILABLE")
     return admitted[1] != 0, task
@@ -370,7 +389,7 @@ class LocalAssignmentDispatcher:
     async def _execute_claimed(self, claim: ClaimResult) -> DispatchOutcome:
         assert claim.claimed and claim.reservation is not None and claim.task is not None and claim.claim_kind is not None
         reservation = claim.reservation
-        graph_request = build_grading_graph_request(claim.task)
+        graph_request = build_trigger_graph_request(claim.task)
 
         try:
             progress = await self.workflow.start(graph_request, thread_id=reservation.thread_id)

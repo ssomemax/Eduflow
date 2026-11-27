@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS assignment_feedback_recipients (
 
 CREATE TABLE IF NOT EXISTS trigger_events (
     event_id TEXT PRIMARY KEY NOT NULL,
-    event_type TEXT NOT NULL CHECK (event_type = 'ASSIGNMENT_SUBMISSION'),
+    event_type TEXT NOT NULL CHECK (event_type IN ('ASSIGNMENT_SUBMISSION', 'STUDENT_RISK')),
     entity_id TEXT NOT NULL,
     entity_revision INTEGER NOT NULL CHECK (typeof(entity_revision) = 'integer' AND entity_revision > 0),
     business_json TEXT NOT NULL CHECK (json_valid(business_json)
@@ -61,12 +61,32 @@ CREATE TABLE IF NOT EXISTS trigger_events (
     correlation_id TEXT NOT NULL,
     source_id TEXT NOT NULL,
     received_at TEXT NOT NULL,
-    disposition TEXT NOT NULL CHECK (disposition IN ('RESERVED', 'SUPERSEDED')),
+    disposition TEXT NOT NULL CHECK (disposition IN ('RESERVED', 'SUPERSEDED', 'NO_DISPATCH')),
     UNIQUE (event_type, entity_id, entity_revision),
-    UNIQUE (event_id, correlation_id, disposition),
-    FOREIGN KEY (entity_id, entity_revision)
-        REFERENCES assignment_submission_revisions(submission_id, submission_revision)
+    UNIQUE (event_id, correlation_id, disposition)
 );
+
+CREATE TRIGGER IF NOT EXISTS trigger_events_require_assignment_source
+BEFORE INSERT ON trigger_events
+WHEN NEW.event_type = 'ASSIGNMENT_SUBMISSION'
+ AND NOT EXISTS (
+     SELECT 1 FROM assignment_submission_revisions
+     WHERE submission_id = NEW.entity_id AND submission_revision = NEW.entity_revision
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'Assignment trigger event requires committed submission revision');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trigger_events_require_risk_enrollment_revision
+BEFORE INSERT ON trigger_events
+WHEN NEW.event_type = 'STUDENT_RISK'
+ AND NOT EXISTS (
+     SELECT 1 FROM risk_enrollment_revisions
+     WHERE enrollment_id = NEW.entity_id AND evidence_revision = NEW.entity_revision
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'Risk trigger event requires committed enrollment revision');
+END;
 
 CREATE TABLE IF NOT EXISTS trigger_event_ids (
     event_id TEXT PRIMARY KEY NOT NULL,
@@ -153,7 +173,8 @@ CREATE TABLE IF NOT EXISTS trigger_event_audit (
     event_id TEXT NOT NULL REFERENCES trigger_events(event_id),
     kind TEXT NOT NULL CHECK (kind IN ('EVENT_RECEIVED', 'ALIASES_REGISTERED',
         'DISPATCH_RESERVED', 'SUPERSEDED', 'DISPATCH_CLAIMED',
-        'MANUAL_RECOVERY_CLAIMED', 'DISPATCH_COMPLETED', 'DISPATCH_FAILED')),
+        'MANUAL_RECOVERY_CLAIMED', 'DISPATCH_COMPLETED', 'DISPATCH_FAILED',
+        'RISK_EVALUATED', 'RISK_CASE_REUSED', 'RISK_CASE_SUPERSEDED', 'RISK_NO_DISPATCH')),
     occurred_at TEXT NOT NULL
 );
 """

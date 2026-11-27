@@ -14,6 +14,7 @@ from eduflow.orchestration.completion import CompletionService
 from eduflow.orchestration.graph import build_graph
 from eduflow.orchestration.review import ReviewProgress, ReviewWorkflow
 from eduflow.storage.sqlite_store import initialize_database
+from eduflow.triggers.risk_authority import SqliteEvidenceAuthority
 
 from .errors import ApprovalServiceError
 from .schemas import (
@@ -208,7 +209,9 @@ def reviewer_config() -> ReviewerConfig | None:
 
 
 @asynccontextmanager
-async def open_approval_application(*, business_path, checkpoint_path, reviewer: ReviewerConfig, retrieve=None):
+async def open_approval_application(
+    *, business_path, checkpoint_path, reviewer: ReviewerConfig, retrieve=None, evidence_authority=None,
+):
     if not checkpoint_path or not business_path:
         raise ApprovalServiceError("PERSISTENCE_UNAVAILABLE")
     try:
@@ -221,8 +224,12 @@ async def open_approval_application(*, business_path, checkpoint_path, reviewer:
             initialize_database(business_path)
         except (sqlite3.Error, OSError, ValueError):
             raise ApprovalServiceError("PERSISTENCE_UNAVAILABLE") from None
-        completion = CompletionService(approvals)
-        graph = build_graph(db_path=business_path, checkpointer=saver, retrieve=retrieve, completion=completion)
+        authority = evidence_authority if evidence_authority is not None else SqliteEvidenceAuthority(business_path)
+        completion = CompletionService(approvals, evidence_authority=authority)
+        graph = build_graph(
+            db_path=business_path, checkpointer=saver, retrieve=retrieve,
+            evidence_authority=authority, completion=completion,
+        )
         application = ApprovalApplication(approvals, ReviewWorkflow(graph, completion))
         try:
             yield application
