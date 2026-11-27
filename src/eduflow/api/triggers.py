@@ -2,13 +2,14 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import ValidationError
 
-from eduflow.approval.application import ErrorResponse
+from eduflow.approval.application import ErrorDetail, ErrorResponse
+from eduflow.orchestration.scheduler_errors import SchedulerError
 from eduflow.triggers.application import (
     AssignmentEventReceiptResponse,
     RiskEventReceiptResponse,
@@ -33,6 +34,8 @@ class TriggerRoute(APIRoute):
                 detail = trigger_error_detail(TriggerError("INVALID_EVENT"))
             except TriggerError as error:
                 detail = trigger_error_detail(error)
+            except SchedulerError as error:
+                detail = ErrorDetail(code=error.code, message=str(error))
             except Exception:
                 detail = trigger_error_detail(TriggerError("PERSISTENCE_UNAVAILABLE"))
             return JSONResponse(
@@ -64,7 +67,6 @@ BoundEvent = Annotated[tuple[TriggerApplication, str], Depends(event_boundary)]
 @router.post("/triggers/assignment-submissions", status_code=202)
 async def submit_assignment_event(
     request: Request,
-    background_tasks: BackgroundTasks,
     bound: BoundEvent,
 ) -> AssignmentEventReceiptResponse:
     application, token = bound
@@ -72,16 +74,13 @@ async def submit_assignment_event(
     raw_body = await request.body()
     if len(raw_body) > _MAX_EVENT_BYTES:
         raise TriggerError("INVALID_EVENT")
-    receipt, reservation = await application.accept_assignment_event(raw_body, token=token)
-    if reservation is not None:
-        background_tasks.add_task(application.schedule_background_dispatch, reservation)
-    return AssignmentEventReceiptResponse(receipt=receipt, dispatch_scheduled=reservation is not None)
+    receipt, scheduled, _ = await application.submit_assignment_event(raw_body, token=token, wait=False)
+    return AssignmentEventReceiptResponse(receipt=receipt, dispatch_scheduled=scheduled)
 
 
 @router.post("/triggers/academic-risk", status_code=202)
 async def submit_risk_event(
     request: Request,
-    background_tasks: BackgroundTasks,
     bound: BoundEvent,
 ) -> RiskEventReceiptResponse:
     application, token = bound
@@ -89,11 +88,9 @@ async def submit_risk_event(
     raw_body = await request.body()
     if len(raw_body) > _MAX_EVENT_BYTES:
         raise TriggerError("INVALID_EVENT")
-    receipt, reservation, risk_case = await application.accept_risk_event(raw_body, token=token)
-    if reservation is not None:
-        background_tasks.add_task(application.schedule_background_dispatch, reservation)
+    receipt, risk_case, scheduled, _ = await application.submit_risk_event(raw_body, token=token, wait=False)
     return RiskEventReceiptResponse(
-        receipt=receipt, risk_case=risk_case, dispatch_scheduled=reservation is not None,
+        receipt=receipt, risk_case=risk_case, dispatch_scheduled=scheduled,
     )
 
 

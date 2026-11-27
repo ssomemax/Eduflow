@@ -282,6 +282,22 @@ class ReviewWorkflow:
                     raise ApprovalServiceError("IDEMPOTENCY_CONFLICT")
             return self._progress(state, thread_id)
 
+    async def initialize_review_checkpoint(self, thread_id: str) -> ReviewProgress:
+        """Advance the review checkpoint from pre-committed task outcomes without running Workers."""
+        async with self._lock(thread_id):
+            self.completion.outcomes(thread_id)
+            state = await self._state(thread_id)
+            pending = self._pending(state)
+            if pending is not None:
+                return self._progress(state, thread_id)
+            if state.created_at is None or state.next or self.ledger.next_pending(thread_id) is not None:
+                await self._checkpoint(
+                    self.graph.aupdate_state, self._config(thread_id),
+                    {"review_thread_id": thread_id, "review_subject": None}, as_node="complete",
+                )
+                state = await self._run(None, thread_id)
+            return self._progress(state, thread_id)
+
     async def recover(self, thread_id: str, *, principal: ReviewerPrincipal) -> ReviewProgress:
         """Recover only committed review progress. Never dispatch or execute an action."""
         self.completion.approvals._authorize(principal)

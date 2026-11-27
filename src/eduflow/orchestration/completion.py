@@ -258,54 +258,66 @@ class CompletionService:
         except (AttributeError, ValidationError):
             raise ApprovalServiceError("INVALID_WORKER_RESULT") from None
         with self.approvals._write() as conn:
-            admitted = conn.execute("""
-                SELECT * FROM admitted_completion_tasks WHERE task_id=? AND thread_id=? AND started=1
-            """, (result.task_id, thread_id)).fetchone()
-            if admitted is None or admitted["correlation_id"] != correlation_id:
-                raise ApprovalServiceError("INVALID_TASK_SPEC")
-            task = TaskSnapshot.model_validate_json(admitted["task_json"])
-            # Replay compares the candidate without storing rejected partial material as a result.
-            candidate = sha256(_encode(result).encode("utf-8")).hexdigest()
-            existing = conn.execute(
-                "SELECT * FROM application_task_results WHERE task_id=?", (task.task_id,),
-            ).fetchone()
-            if existing is not None:
-                if existing["candidate_sha256"] != candidate:
-                    raise ApprovalServiceError("IDEMPOTENCY_CONFLICT")
-                return WorkerResult.model_validate_json(existing["outcome_json"])
-            canonical = self._validate_result(task, result)
-            now = _now().isoformat()
+            return self.complete_in_transaction(conn, result, thread_id=thread_id, correlation_id=correlation_id)
+
+    def complete_in_transaction(
+        self, conn: sqlite3.Connection, result: WorkerResult, *, thread_id: str, correlation_id: str,
+    ) -> WorkerResult:
+        """Validate and persist a terminal WorkerResult inside the caller's open SQLite write transaction."""
+        if not conn.in_transaction:
+            raise RuntimeError("Completing a task requires an active write transaction")
+        try:
+            result = WorkerResult.model_validate(result.model_dump())
+        except (AttributeError, ValidationError):
+            raise ApprovalServiceError("INVALID_WORKER_RESULT") from None
+        admitted = conn.execute("""
+            SELECT * FROM admitted_completion_tasks WHERE task_id=? AND thread_id=? AND started=1
+        """, (result.task_id, thread_id)).fetchone()
+        if admitted is None or admitted["correlation_id"] != correlation_id:
+            raise ApprovalServiceError("INVALID_TASK_SPEC")
+        task = TaskSnapshot.model_validate_json(admitted["task_json"])
+        # Replay compares the candidate without storing rejected partial material as a result.
+        candidate = sha256(_encode(result).encode("utf-8")).hexdigest()
+        existing = conn.execute(
+            "SELECT * FROM application_task_results WHERE task_id=?", (task.task_id,),
+        ).fetchone()
+        if existing is not None:
+            if existing["candidate_sha256"] != candidate and _encode(result) != existing["outcome_json"]:
+                raise ApprovalServiceError("IDEMPOTENCY_CONFLICT")
+            return WorkerResult.model_validate_json(existing["outcome_json"])
+        canonical = self._validate_result(task, result)
+        now = _now().isoformat()
+        conn.execute("""
+            INSERT INTO application_task_results (task_id,candidate_sha256,outcome_json,status,completed_at)
+            VALUES (?, ?, ?, ?, ?)
+        """, (task.task_id, candidate, _encode(canonical), canonical.status, now))
+        proposals: list[ProposedAction] = []
+        if canonical.status == "SUCCEEDED" and task.worker_type == "ASSIGNMENT_GRADING":
+            try:
+                proposals = _proposals(task, admitted, canonical.output.result)
+            except ValidationError:
+                raise ApprovalServiceError("INVALID_PROPOSAL") from None
+        elif (
+            canonical.status == "SUCCEEDED"
+            and task.worker_type == "LESSON_PREPARATION"
+            and isinstance(task.input, LessonRequest)
+            and task.input.risk_context is not None
+        ):
+            try:
+                proposals = _risk_proposals(conn, task, admitted, canonical.output)
+            except ValidationError:
+                raise ApprovalServiceError("INVALID_PROPOSAL") from None
+        if proposals:
             conn.execute("""
-                INSERT INTO application_task_results (task_id,candidate_sha256,outcome_json,status,completed_at)
+                INSERT INTO accepted_approval_tasks (task_id,correlation_id,thread_id,worker_type,proposals_json)
                 VALUES (?, ?, ?, ?, ?)
-            """, (task.task_id, candidate, _encode(canonical), canonical.status, now))
-            proposals: list[ProposedAction] = []
-            if canonical.status == "SUCCEEDED" and task.worker_type == "ASSIGNMENT_GRADING":
-                try:
-                    proposals = _proposals(task, admitted, canonical.output.result)
-                except ValidationError:
-                    raise ApprovalServiceError("INVALID_PROPOSAL") from None
-            elif (
-                canonical.status == "SUCCEEDED"
-                and task.worker_type == "LESSON_PREPARATION"
-                and isinstance(task.input, LessonRequest)
-                and task.input.risk_context is not None
-            ):
-                try:
-                    proposals = _risk_proposals(conn, task, admitted, canonical.output)
-                except ValidationError:
-                    raise ApprovalServiceError("INVALID_PROPOSAL") from None
-            if proposals:
-                conn.execute("""
-                    INSERT INTO accepted_approval_tasks (task_id,correlation_id,thread_id,worker_type,proposals_json)
-                    VALUES (?, ?, ?, ?, ?)
-                """, (task.task_id, admitted["correlation_id"], thread_id, task.worker_type,
-                      json.dumps([p.model_dump(mode="json") for p in proposals])))
-                for proposal in proposals:
-                    self.approvals._accept_proposal(conn, proposal, thread_id=thread_id)
-            conn.execute("INSERT INTO task_completion_audit VALUES (?, ?, ?, ?)",
-                         (task.task_id, admitted["correlation_id"], canonical.status, now))
-            return canonical
+            """, (task.task_id, admitted["correlation_id"], thread_id, task.worker_type,
+                  json.dumps([p.model_dump(mode="json") for p in proposals])))
+            for proposal in proposals:
+                self.approvals._accept_proposal(conn, proposal, thread_id=thread_id)
+        conn.execute("INSERT INTO task_completion_audit VALUES (?, ?, ?, ?)",
+                     (task.task_id, admitted["correlation_id"], canonical.status, now))
+        return canonical
 
     def _validate_result(self, task: TaskSnapshot, result: WorkerResult) -> WorkerResult:
         if (result.request_id, result.worker_type) != (task.request_id, task.worker_type):

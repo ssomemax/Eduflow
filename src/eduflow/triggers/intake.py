@@ -368,6 +368,38 @@ class AssignmentEventIntake:
             raise TriggerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=True) from None
         raise TriggerError("PERSISTENCE_UNAVAILABLE")
 
+    def accept_in_transaction(
+        self,
+        conn: sqlite3.Connection,
+        event: TriggerEvent | RiskTriggerEvent,
+        *,
+        include_risk_summary: bool = False,
+        attempt_id: str | None = None,
+    ) -> tuple[IntakeResult, RiskCaseSummary | None]:
+        """Accept or deduplicate an event inside the caller's open BEGIN IMMEDIATE transaction."""
+        if not conn.in_transaction:
+            raise RuntimeError("Trigger intake requires an active write transaction")
+        active_attempt_id = attempt_id if attempt_id is not None else str(uuid4())
+        content = event.canonical_content()
+        when = datetime.now(UTC).isoformat()
+        insert_fn = self._insert_risk_event if isinstance(event, RiskTriggerEvent) else self._insert_event
+        identities = set(_resolve_identities(conn, event))
+        if identities:
+            if len(identities) != 1:
+                raise TriggerError("IDEMPOTENCY_CONFLICT")
+            event_id = identities.pop()
+            row = _event_record(conn, event_id)
+            if row["business_json"] != content:
+                raise TriggerError("IDEMPOTENCY_CONFLICT")
+            if _register_aliases(conn, event, event_id):
+                _audit(conn, event_id, "ALIASES_REGISTERED", when)
+        else:
+            insert_fn(conn, event, content, active_attempt_id, when)
+            row = _event_record(conn, event.event_id)
+        result = _intake_result(row, active_attempt_id)
+        summary = _risk_case_summary(conn, row["event_id"]) if include_risk_summary else None
+        return result, summary
+
     def _accept_validated(
         self,
         event: TriggerEvent | RiskTriggerEvent,
@@ -381,22 +413,9 @@ class AssignmentEventIntake:
         try:
             with self.completion.approvals._connection() as conn:
                 conn.execute("BEGIN IMMEDIATE")
-                when = datetime.now(UTC).isoformat()
-                identities = set(_resolve_identities(conn, event))
-                if identities:
-                    if len(identities) != 1:
-                        raise TriggerError("IDEMPOTENCY_CONFLICT")
-                    event_id = identities.pop()
-                    row = _event_record(conn, event_id)
-                    if row["business_json"] != content:
-                        raise TriggerError("IDEMPOTENCY_CONFLICT")
-                    if _register_aliases(conn, event, event_id):
-                        _audit(conn, event_id, "ALIASES_REGISTERED", when)
-                else:
-                    insert_fn(conn, event, content, attempt_id, when)
-                    row = _event_record(conn, event.event_id)
-                result = _intake_result(row, attempt_id)
-                summary = _risk_case_summary(conn, row["event_id"]) if include_risk_summary else None
+                result, summary = self.accept_in_transaction(
+                    conn, event, include_risk_summary=include_risk_summary, attempt_id=attempt_id,
+                )
                 commit_attempted = True
                 self._commit(conn)
                 return result, summary

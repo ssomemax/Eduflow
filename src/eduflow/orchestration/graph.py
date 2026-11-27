@@ -19,6 +19,8 @@ from eduflow.workers.evidence_gate import EvidenceAuthority, EvidenceAuthorityEr
 from eduflow.workers.specialist_schemas import GradingOutcome, LessonResult
 from .completion import CompletionService
 from .review import ReviewLedger, ReviewResumeContext
+from .scheduler import AsyncOrchestrator, CompletionContext
+from .scheduler_schemas import TaskSpec
 from .schemas import (
     GraphRequest, GraphResponse, GraphState, SafeGraphError, TaskSnapshot, WorkerResult,
 )
@@ -97,6 +99,7 @@ def build_graph(
     evidence_authority: EvidenceAuthority | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
     completion: CompletionService | None = None,
+    orchestrator: AsyncOrchestrator | None = None,
 ):
     """Compile reusable topology. All execution state arrives per invocation."""
     database = Path(db_path)
@@ -108,6 +111,17 @@ def build_graph(
         if evidence_authority is not None and evidence_authority is not completion.evidence_authority:
             raise ValueError("Worker execution and completion must share the same EvidenceAuthority")
         evidence_authority = completion.evidence_authority
+    if orchestrator is not None:
+        if str(orchestrator.db_path) != ":memory:" and Path(orchestrator.db_path).resolve() != database.resolve():
+            raise ValueError("Graph execution and AsyncOrchestrator must share the same database")
+        if completion is not None and orchestrator.completion is not None and orchestrator.completion is not completion:
+            raise ValueError("Graph completion and AsyncOrchestrator must share the same CompletionService")
+        if orchestrator.completion is None and completion is not None:
+            orchestrator.completion = completion
+        if orchestrator.evidence_authority is None and evidence_authority is not None:
+            orchestrator.evidence_authority = evidence_authority
+        if orchestrator.retrieve is None and retrieve is not None:
+            orchestrator.retrieve = retrieve
 
     def router_node(state):
         routed = route_request(state, router)
@@ -137,8 +151,51 @@ def build_graph(
             results.append(result)
         return {"ordered_results": results}
 
+    def _resolve_completion_context(state, task: TaskSnapshot) -> CompletionContext | None:
+        if completion is None:
+            return None
+        thread_id = state.get("review_thread_id")
+        correlation_id = state.get("review_correlation_id")
+        if thread_id is not None and correlation_id is not None:
+            return CompletionContext(thread_id=thread_id, correlation_id=correlation_id)
+        with completion._read() as conn:
+            row = conn.execute(
+                "SELECT thread_id, correlation_id FROM admitted_completion_tasks WHERE task_id = ?",
+                (task.task_id,),
+            ).fetchone()
+        if row is None:
+            raise ApprovalServiceError("INVALID_TASK_SPEC")
+        return CompletionContext(thread_id=row["thread_id"], correlation_id=row["correlation_id"])
+
+    async def _run_via_orchestrator(state, task: TaskSnapshot) -> WorkerResult:
+        assert orchestrator is not None
+        completion_ctx = _resolve_completion_context(state, task)
+        correlation_id = (
+            completion_ctx.correlation_id
+            if completion_ctx is not None
+            else (state.get("review_correlation_id") or task.request_id)
+        )
+        spec = TaskSpec(
+            task_id=task.task_id,
+            correlation_id=correlation_id,
+            origin_type="REQUEST",
+            origin_id=task.task_id,
+            worker_type=task.worker_type,
+            input=task.input,
+            timeout_seconds=orchestrator.config.default_worker_timeout_seconds,
+            request_id=task.request_id,
+            position=task.position,
+        )
+        admission = await orchestrator.submit(spec, completion_context=completion_ctx)
+        record = await orchestrator.wait_for_task(admission.task_id)
+        if record.result is None:
+            raise GraphIntegrityError("Scheduled task returned no WorkerResult")
+        return record.result
+
     async def qa_node(state):
         task = state["tasks"][0]
+        if orchestrator is not None:
+            return {"results": [await _run_via_orchestrator(state, task)]}
         try:
             answer, usage = await qa.run_qa(task.input, retrieve=retrieve)
             output = ChatResponse(result=answer, usage=usage)
@@ -149,6 +206,8 @@ def build_graph(
 
     async def grading_node(state):
         task = TaskSnapshot.model_validate(state["task"])
+        if orchestrator is not None:
+            return {"results": [await _run_via_orchestrator(state, task)]}
         try:
             outcome = GradingOutcome.model_validate(await grading.run_grading(
                 task.input.model_copy(deep=True), db_path=database, run_id=task.task_id,
@@ -177,6 +236,8 @@ def build_graph(
 
     async def lesson_node(state):
         task = state["tasks"][0]
+        if orchestrator is not None:
+            return {"results": [await _run_via_orchestrator(state, task)]}
         try:
             outcome = LessonResult.model_validate(await lesson_preparation.run_lesson(
                 task.input.model_copy(deep=True), db_path=database, run_id=task.task_id,

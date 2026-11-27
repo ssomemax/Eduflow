@@ -16,12 +16,16 @@ from pydantic import TypeAdapter, ValidationError
 from eduflow.approval.errors import ApprovalServiceError
 from eduflow.approval.schemas import Identifier
 from eduflow.orchestration.review import ReviewProgress, ReviewWorkflow
+from eduflow.orchestration.scheduler import AsyncOrchestrator, CompletionContext
+from eduflow.orchestration.scheduler_errors import SchedulerError
+from eduflow.orchestration.scheduler_schemas import ScheduledTaskRecord, TaskSpec
 from eduflow.orchestration.schemas import GraphRequest, TaskSnapshot
+from eduflow.router.routing import classify_request
 from eduflow.storage.sqlite_store import DatabasePath
 from eduflow.workers.specialist_schemas import GradingRequest, LessonRequest
 
 from .errors import TriggerError
-from .schemas import InternalDispatchReservation
+from .schemas import CanonicalEventReceipt, InternalDispatchReservation, RiskCaseSummary, RiskTriggerEvent, TriggerEvent
 
 _IDENTIFIER = TypeAdapter(Identifier)
 
@@ -525,3 +529,291 @@ class LocalAssignmentDispatcher:
         if not claim.claimed:
             return _unclaimed_outcome(claim)
         return await self._execute_claimed(claim)
+
+
+class OrchestratorTriggerDispatcher:
+    """Orchestrator-backed Trigger dispatcher uniting intake, capacity admission, and Worker scheduling."""
+
+    def __init__(
+        self,
+        orchestrator: AsyncOrchestrator,
+        workflow: ReviewWorkflow,
+        *,
+        db_path: DatabasePath | None = None,
+    ) -> None:
+        ledger_path = Path(workflow.completion.approvals.db_path)
+        resolved = Path(db_path) if db_path is not None else ledger_path
+        if resolved.resolve() != ledger_path.resolve():
+            raise ValueError("Dispatcher db_path must match the workflow approval business ledger")
+        if str(orchestrator.db_path) != ":memory:" and Path(orchestrator.db_path).resolve() != resolved.resolve():
+            raise ValueError("Dispatcher db_path must match the AsyncOrchestrator database")
+        self.orchestrator = orchestrator
+        self.workflow = workflow
+        self.db_path = resolved
+        self._pending_dispatches: set[asyncio.Task[DispatchOutcome]] = set()
+
+    def _done(self, task: asyncio.Task[DispatchOutcome]) -> None:
+        self._pending_dispatches.discard(task)
+        if not task.cancelled():
+            task.exception()
+
+    def _track_outcome(self, coro) -> asyncio.Task[DispatchOutcome]:
+        task: asyncio.Task[DispatchOutcome] = asyncio.create_task(coro)
+        self._pending_dispatches.add(task)
+        task.add_done_callback(self._done)
+        return task
+
+    async def wait_idle(self) -> None:
+        while self._pending_dispatches:
+            pending = tuple(self._pending_dispatches)
+            await asyncio.gather(*pending, return_exceptions=True)
+
+    def _build_spec(self, task: TaskSnapshot, reservation: InternalDispatchReservation) -> TaskSpec:
+        decision = classify_request(build_trigger_graph_request(task))
+        if decision.intent not in ("GRADING", "LESSON_PREP"):
+            raise TriggerError("INVALID_TASK_SPEC")
+        return TaskSpec(
+            task_id=reservation.task_id,
+            correlation_id=reservation.correlation_id,
+            origin_type="TRIGGER",
+            origin_id=reservation.event_id,
+            worker_type=task.worker_type,
+            input=task.input,
+            timeout_seconds=self.orchestrator.config.default_worker_timeout_seconds,
+            request_id=reservation.event_id,
+            position=task.position,
+        )
+
+    async def _finalize_task(
+        self,
+        task_future: asyncio.Future[ScheduledTaskRecord],
+        reservation: InternalDispatchReservation,
+        claim_kind: ClaimKind,
+    ) -> DispatchOutcome:
+        try:
+            record = await asyncio.shield(task_future)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            code = _safe_error_code(getattr(error, "code", None))
+            await self._safe_persist_failure(reservation, code)
+            return self._failed_outcome(reservation, claim_kind, code, worker_invoked=True)
+
+        if record.status == "SUCCEEDED":
+            try:
+                progress = await self.workflow.initialize_review_checkpoint(reservation.thread_id)
+            except (ApprovalServiceError, TriggerError) as error:
+                code = _safe_error_code(error.code)
+                await self._safe_persist_failure(reservation, code)
+                return self._failed_outcome(reservation, claim_kind, code, worker_invoked=True)
+            except Exception:
+                await self._safe_persist_failure(reservation, "DISPATCH_FAILED")
+                return self._failed_outcome(reservation, claim_kind, "DISPATCH_FAILED", worker_invoked=True)
+            await asyncio.to_thread(_persist_outcome, self.db_path, reservation=reservation, status="DISPATCHED")
+            return DispatchOutcome(
+                status="DISPATCHED",
+                event_id=reservation.event_id,
+                dispatch_id=reservation.dispatch_id,
+                task_id=reservation.task_id,
+                thread_id=reservation.thread_id,
+                correlation_id=reservation.correlation_id,
+                claim_kind=claim_kind,
+                worker_invoked=True,
+                progress=progress,
+                error_code=None,
+            )
+
+        error_code = _safe_error_code(record.error.code if record.error is not None else None)
+        await self._safe_persist_failure(reservation, error_code)
+        return self._failed_outcome(
+            reservation, claim_kind, error_code, worker_invoked=record.started_at is not None,
+        )
+
+    async def _safe_persist_failure(self, reservation: InternalDispatchReservation, error_code: str) -> None:
+        try:
+            await asyncio.to_thread(
+                _persist_outcome, self.db_path, reservation=reservation, status="FAILED", error_code=error_code,
+            )
+        except TriggerError:
+            pass
+
+    @staticmethod
+    def _failed_outcome(
+        reservation: InternalDispatchReservation,
+        claim_kind: ClaimKind,
+        error_code: str,
+        *,
+        worker_invoked: bool,
+    ) -> DispatchOutcome:
+        return DispatchOutcome(
+            status="FAILED",
+            event_id=reservation.event_id,
+            dispatch_id=reservation.dispatch_id,
+            task_id=reservation.task_id,
+            thread_id=reservation.thread_id,
+            correlation_id=reservation.correlation_id,
+            claim_kind=claim_kind,
+            worker_invoked=worker_invoked,
+            progress=None,
+            error_code=error_code,
+        )
+
+    async def admit_and_dispatch_event(
+        self,
+        intake,
+        event: TriggerEvent | RiskTriggerEvent,
+        *,
+        include_risk_summary: bool = False,
+    ) -> tuple[CanonicalEventReceipt, RiskCaseSummary | None, bool, asyncio.Task[DispatchOutcome] | None]:
+        """Atomically record intake + claim + QUEUED task without phantom rows on QUEUE_FULL."""
+
+        def writer(conn: sqlite3.Connection, *, is_open: bool, has_capacity: bool):
+            try:
+                (receipt, grant), summary = intake.accept_in_transaction(
+                    conn, event, include_risk_summary=include_risk_summary,
+                )
+            except (ApprovalServiceError, ValueError):
+                raise TriggerError("PERSISTENCE_UNAVAILABLE") from None
+            if grant is None:
+                return (receipt, summary, None), None, None, None
+            if not is_open:
+                raise TriggerError("SCHEDULER_UNAVAILABLE")
+            if not has_capacity:
+                raise TriggerError("QUEUE_FULL")
+            claim = claim_reservation(conn, grant, claim_kind="PRIMARY")
+            if not claim.claimed or claim.task is None:
+                raise TriggerError("PERSISTENCE_UNAVAILABLE")
+            spec = self._build_spec(claim.task, grant)
+            ctx = CompletionContext(thread_id=grant.thread_id, correlation_id=grant.correlation_id)
+            return (receipt, summary, grant), spec, ctx, None
+
+        try:
+            (receipt, summary, grant), task_future = await self.orchestrator.admit_custom(writer)
+        except SchedulerError as error:
+            raise TriggerError(error.code, outcome_unknown=error.outcome_unknown) from None
+
+        if grant is None or task_future is None:
+            return receipt, summary, False, None
+        outcome_task = self._track_outcome(self._finalize_task(task_future, grant, "PRIMARY"))
+        return receipt, summary, True, outcome_task
+
+    async def _claim_and_schedule(
+        self,
+        *,
+        column: str,
+        lookup: str,
+        claim_kind: ClaimKind,
+        expected: InternalDispatchReservation | None = None,
+        event_id: str | None = None,
+        dispatch_id: str | None = None,
+    ) -> DispatchOutcome:
+        def writer(conn: sqlite3.Connection, *, is_open: bool, has_capacity: bool):
+            row = conn.execute(
+                f"""
+                SELECT event_id, dispatch_id, task_id, thread_id, correlation_id, owner_attempt_id
+                FROM trigger_dispatch_reservations
+                WHERE {column} = ?
+                """,
+                (lookup,),
+            ).fetchone()
+            if row is None:
+                if expected is not None:
+                    return (_unclaimed_outcome(ClaimResult(status="NOT_FOUND", reservation=expected)), None), None, None, None
+                return (
+                    DispatchOutcome(
+                        status="NOT_FOUND", event_id=event_id, dispatch_id=dispatch_id, worker_invoked=False,
+                    ),
+                    None,
+                ), None, None, None
+            reservation = InternalDispatchReservation(
+                event_id=row[0],
+                dispatch_id=row[1],
+                task_id=row[2],
+                thread_id=row[3],
+                correlation_id=row[4],
+                owner_attempt_id=row[5],
+            )
+            if expected is not None:
+                if (
+                    reservation.event_id,
+                    reservation.dispatch_id,
+                    reservation.task_id,
+                    reservation.thread_id,
+                    reservation.correlation_id,
+                ) != (
+                    expected.event_id,
+                    expected.dispatch_id,
+                    expected.task_id,
+                    expected.thread_id,
+                    expected.correlation_id,
+                ):
+                    raise TriggerError("INVALID_DISPATCH_RESERVATION")
+                if not compare_digest(expected.owner_attempt_id.encode("utf-8"), reservation.owner_attempt_id.encode("utf-8")):
+                    return (_unclaimed_outcome(ClaimResult(status="OWNER_MISMATCH", reservation=expected)), None), None, None, None
+
+            already_claimed = conn.execute(
+                "SELECT 1 FROM trigger_dispatch_claims WHERE event_id = ?",
+                (reservation.event_id,),
+            ).fetchone()
+            already_started, _ = _load_trusted_task(conn, reservation)
+            already_completed = conn.execute(
+                "SELECT 1 FROM application_task_results WHERE task_id = ?",
+                (reservation.task_id,),
+            ).fetchone()
+            if already_claimed is not None or already_started or already_completed is not None:
+                return (
+                    _unclaimed_outcome(ClaimResult(status="ALREADY_CLAIMED", reservation=expected or reservation)),
+                    None,
+                ), None, None, None
+            if not is_open:
+                raise TriggerError("SCHEDULER_UNAVAILABLE")
+            if not has_capacity:
+                raise TriggerError("QUEUE_FULL")
+            claim = claim_reservation(conn, expected or reservation, claim_kind=claim_kind)
+            if not claim.claimed or claim.task is None:
+                return (_unclaimed_outcome(claim), None), None, None, None
+            spec = self._build_spec(claim.task, reservation)
+            ctx = CompletionContext(thread_id=reservation.thread_id, correlation_id=reservation.correlation_id)
+            return (claim, reservation), spec, ctx, None
+
+        try:
+            (claim_or_outcome, grant), task_future = await self.orchestrator.admit_custom(writer)
+        except SchedulerError as error:
+            raise TriggerError(error.code, outcome_unknown=error.outcome_unknown) from None
+
+        if isinstance(claim_or_outcome, DispatchOutcome):
+            return claim_or_outcome
+        if not claim_or_outcome.claimed or grant is None or task_future is None:
+            return _unclaimed_outcome(claim_or_outcome)
+        outcome_task = self._track_outcome(self._finalize_task(task_future, grant, claim_kind))
+        return await asyncio.shield(outcome_task)
+
+    async def dispatch_reservation(self, reservation: InternalDispatchReservation) -> DispatchOutcome:
+        """Atomically claim and admit a granted B2/C reservation into AsyncOrchestrator."""
+        reservation = _validated_reservation(reservation)
+        return await self._claim_and_schedule(
+            column="event_id",
+            lookup=reservation.event_id,
+            claim_kind="PRIMARY",
+            expected=reservation,
+        )
+
+    async def recover_unstarted_reservation(
+        self, *, event_id: str | None = None, dispatch_id: str | None = None,
+    ) -> DispatchOutcome:
+        """Explicitly recover and schedule an unstarted B2/C reservation through AsyncOrchestrator."""
+        if (event_id is None) == (dispatch_id is None):
+            raise TriggerError("INVALID_DISPATCH_RESERVATION")
+        column = "event_id" if event_id is not None else "dispatch_id"
+        lookup = event_id if event_id is not None else dispatch_id
+        try:
+            lookup = _IDENTIFIER.validate_python(lookup, strict=True)
+        except ValidationError:
+            raise TriggerError("INVALID_DISPATCH_RESERVATION") from None
+        return await self._claim_and_schedule(
+            column=column,
+            lookup=lookup,
+            claim_kind="MANUAL_RECOVERY",
+            event_id=event_id,
+            dispatch_id=dispatch_id,
+        )

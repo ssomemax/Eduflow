@@ -17,6 +17,8 @@ from eduflow.orchestration.checkpointing import open_checkpointer
 from eduflow.orchestration.completion import CompletionService
 from eduflow.orchestration.graph import build_graph
 from eduflow.orchestration.review import ReviewWorkflow
+from eduflow.orchestration.scheduler import AsyncOrchestrator
+from eduflow.orchestration.scheduler_schemas import SchedulerConfig
 from eduflow.storage.sqlite_store import DatabasePath, initialize_database
 from eduflow.workers.specialist_schemas import StrictRecord
 
@@ -26,12 +28,13 @@ from .dispatch import (
     DispatchOutcome,
     DispatchStatus,
     LocalAssignmentDispatcher,
+    OrchestratorTriggerDispatcher,
     open_dispatch_connection,
 )
 from .errors import TriggerError
 from .intake import AssignmentEventIntake, IntakeResult, RiskIntakeResult, _risk_case_summary
 from .risk_authority import SqliteEvidenceAuthority
-from .schemas import CanonicalEventReceipt, InternalDispatchReservation, RiskCaseSummary
+from .schemas import CanonicalEventReceipt, InternalDispatchReservation, RiskCaseSummary, RiskTriggerEvent, TriggerEvent
 
 _ID = TypeAdapter(Identifier)
 
@@ -104,7 +107,7 @@ class TriggerEventStatusResponse(StrictRecord, frozen=True):
     dispatch_status: Literal["UNSTARTED", "CLAIMED", "DISPATCHED", "FAILED", "SUPERSEDED", "NO_DISPATCH"]
     claim_kind: ClaimKind | None = None
     error_code: Identifier | None = None
-    task_status: Literal["SUCCEEDED", "FAILED", "TIMED_OUT"] | None = None
+    task_status: Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "TIMED_OUT"] | None = None
     approval_ids: list[Identifier]
     audit_events: list[str]
     risk_case: RiskCaseSummary | None = None
@@ -117,7 +120,7 @@ def trigger_error_detail(error: TriggerError, *, correlation_id: str | None = No
 def trigger_status_for(code: str) -> int:
     if code == "FORBIDDEN":
         return 403
-    if code in {"INVALID_EVENT", "INVALID_DISPATCH_RESERVATION"}:
+    if code in {"INVALID_EVENT", "INVALID_DISPATCH_RESERVATION", "INVALID_TASK_SPEC"}:
         return 422
     if code == "NOT_FOUND":
         return 404
@@ -159,7 +162,7 @@ def _read_event_status(db_path: Path, event_id: str) -> TriggerEventStatusRespon
                    c.claim_kind,
                    o.status AS outcome_status,
                    o.error_code AS outcome_error_code,
-                   r.status AS task_status
+                   COALESCE(r.status, tk.status) AS task_status
             FROM trigger_events AS e
             LEFT JOIN risk_event_evaluations AS re ON re.event_id = e.event_id
             LEFT JOIN risk_case_dispatches AS rd
@@ -172,6 +175,8 @@ def _read_event_status(db_path: Path, event_id: str) -> TriggerEventStatusRespon
               ON o.event_id = COALESCE(rd.canonical_origin_event_id, e.event_id)
             LEFT JOIN application_task_results AS r
               ON r.task_id = COALESCE(d.task_id, rd.task_id)
+            LEFT JOIN tasks AS tk
+              ON tk.task_id = COALESCE(d.task_id, rd.task_id)
             WHERE e.event_id = ?
             """,
             (canonical_id,),
@@ -245,10 +250,12 @@ class TriggerApplication:
         dispatcher: AssignmentDispatcher,
         *,
         db_path: DatabasePath,
+        orchestrator: AsyncOrchestrator | None = None,
     ):
         self.intake = intake
         self.dispatcher = dispatcher
         self.db_path = Path(db_path)
+        self.orchestrator = orchestrator
         self._closing = False
         self._operations: set[asyncio.Task] = set()
 
@@ -267,6 +274,9 @@ class TriggerApplication:
         while self._operations:
             pending = tuple(self._operations)
             await asyncio.gather(*pending, return_exceptions=True)
+        wait_dispatcher = getattr(self.dispatcher, "wait_idle", None)
+        if wait_dispatcher is not None:
+            await wait_dispatcher()
 
     async def close(self) -> None:
         self._closing = True
@@ -277,6 +287,14 @@ class TriggerApplication:
                 await asyncio.shield(drain)
             except asyncio.CancelledError:
                 interrupted = True
+        wait_dispatcher = getattr(self.dispatcher, "wait_idle", None)
+        if wait_dispatcher is not None:
+            while True:
+                try:
+                    await asyncio.shield(wait_dispatcher())
+                    break
+                except asyncio.CancelledError:
+                    interrupted = True
         if interrupted:
             raise asyncio.CancelledError
 
@@ -291,6 +309,58 @@ class TriggerApplication:
             raise TriggerError("PERSISTENCE_UNAVAILABLE")
         task = self._track(asyncio.to_thread(self.intake.accept_risk, raw_event, token=token))
         return await asyncio.shield(task)
+
+    async def submit_assignment_event(
+        self, raw_event: str | bytes, *, token: str, wait: bool = False,
+    ) -> tuple[CanonicalEventReceipt, bool, TriggerDispatchSummary | None]:
+        """Validate, deduplicate, and schedule an ASSIGNMENT_SUBMISSION event via AsyncOrchestrator."""
+        self.intake._authorize(token)
+        if self._closing:
+            raise TriggerError("SCHEDULER_UNAVAILABLE")
+        try:
+            event = TriggerEvent.model_validate_json(raw_event)
+        except ValidationError:
+            raise TriggerError("INVALID_EVENT") from None
+        if isinstance(self.dispatcher, OrchestratorTriggerDispatcher):
+            task = self._track(
+                self.dispatcher.admit_and_dispatch_event(self.intake, event, include_risk_summary=False)
+            )
+            receipt, _, scheduled, outcome_task = await asyncio.shield(task)
+            summary = _summary(await asyncio.shield(outcome_task)) if wait and outcome_task is not None else None
+            return receipt, scheduled, summary
+        receipt, reservation = await self.accept_assignment_event(raw_event, token=token)
+        if reservation is None:
+            return receipt, False, None
+        if wait:
+            return receipt, True, await self.dispatch_now(reservation)
+        await self.schedule_background_dispatch(reservation)
+        return receipt, True, None
+
+    async def submit_risk_event(
+        self, raw_event: str | bytes, *, token: str, wait: bool = False,
+    ) -> tuple[CanonicalEventReceipt, RiskCaseSummary | None, bool, TriggerDispatchSummary | None]:
+        """Validate, evaluate, and schedule a qualifying STUDENT_RISK event via AsyncOrchestrator."""
+        self.intake._authorize(token)
+        if self._closing:
+            raise TriggerError("SCHEDULER_UNAVAILABLE")
+        try:
+            event = RiskTriggerEvent.model_validate_json(raw_event)
+        except ValidationError:
+            raise TriggerError("INVALID_EVENT") from None
+        if isinstance(self.dispatcher, OrchestratorTriggerDispatcher):
+            task = self._track(
+                self.dispatcher.admit_and_dispatch_event(self.intake, event, include_risk_summary=True)
+            )
+            receipt, risk_case, scheduled, outcome_task = await asyncio.shield(task)
+            summary = _summary(await asyncio.shield(outcome_task)) if wait and outcome_task is not None else None
+            return receipt, risk_case, scheduled, summary
+        receipt, reservation, risk_case = await self.accept_risk_event(raw_event, token=token)
+        if reservation is None:
+            return receipt, risk_case, False, None
+        if wait:
+            return receipt, risk_case, True, await self.dispatch_now(reservation)
+        await self.schedule_background_dispatch(reservation)
+        return receipt, risk_case, True, None
 
     async def schedule_background_dispatch(self, reservation: InternalDispatchReservation) -> asyncio.Task | None:
         """FastAPI BackgroundTasks seam: dispatch only after HTTP 202 receipt commits."""
@@ -344,10 +414,23 @@ async def open_trigger_application(
     workflow: ReviewWorkflow | None = None,
     retrieve=None,
     evidence_authority=None,
+    orchestrator: AsyncOrchestrator | None = None,
+    scheduler_config: SchedulerConfig | None = None,
 ):
     if not business_path or not checkpoint_path:
         raise TriggerError("PERSISTENCE_UNAVAILABLE")
+    owns_orchestrator = orchestrator is None
     async with AsyncExitStack() as resources:
+        if orchestrator is None:
+            completion_for_orch = workflow.completion if workflow is not None else None
+            orchestrator = AsyncOrchestrator(
+                business_path,
+                config=scheduler_config,
+                completion=completion_for_orch,
+                retrieve=retrieve,
+                evidence_authority=evidence_authority,
+            )
+            resources.callback(orchestrator.release_owner_lock)
         if workflow is None:
             try:
                 saver = await resources.enter_async_context(
@@ -365,15 +448,25 @@ async def open_trigger_application(
             completion = CompletionService(approvals, evidence_authority=authority)
             graph = build_graph(
                 db_path=business_path, checkpointer=saver, retrieve=retrieve,
-                evidence_authority=authority, completion=completion,
+                evidence_authority=authority, completion=completion, orchestrator=orchestrator,
             )
             workflow = ReviewWorkflow(graph, completion)
+        if owns_orchestrator:
+            if orchestrator.completion is None:
+                orchestrator.completion = workflow.completion
+            if orchestrator.evidence_authority is None:
+                orchestrator.evidence_authority = workflow.completion.evidence_authority
+            await orchestrator.start()
         intake = AssignmentEventIntake(
             workflow.completion, source_id=event_source.source_id, source_token=event_source.token,
         )
-        dispatcher = LocalAssignmentDispatcher(workflow, db_path=business_path)
-        application = TriggerApplication(intake, dispatcher, db_path=business_path)
+        dispatcher = OrchestratorTriggerDispatcher(orchestrator, workflow, db_path=business_path)
+        application = TriggerApplication(
+            intake, dispatcher, db_path=business_path, orchestrator=orchestrator,
+        )
         try:
             yield application
         finally:
+            if owns_orchestrator:
+                await orchestrator.shutdown()
             await application.close()

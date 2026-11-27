@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from eduflow.approval.application import open_approval_application, reviewer_config
 from eduflow.orchestration.checkpointing import open_checkpointer
 from eduflow.orchestration.graph import build_graph
+from eduflow.orchestration.scheduler import AsyncOrchestrator
 from eduflow.retrieval.bge import BgeSmallEnEmbedder
 from eduflow.retrieval.index import IndexSettings, RetrievalError, retrieve_documents
 from eduflow.triggers.application import event_source_config, open_trigger_application
@@ -59,10 +60,18 @@ async def lifespan(_app: FastAPI):
             ):
                 raise TriggerError("PERSISTENCE_UNAVAILABLE")
             if reviewer is not None:
+                orchestrator = AsyncOrchestrator(
+                    business_path,
+                    retrieve=getattr(_app.state, "document_retriever", None),
+                )
+                resources.callback(orchestrator.release_owner_lock)
                 application = await resources.enter_async_context(open_approval_application(
                     business_path=business_path, checkpoint_path=checkpoint_path, reviewer=reviewer,
                     retrieve=getattr(_app.state, "document_retriever", None),
+                    orchestrator=orchestrator,
                 ))
+                orchestrator.completion = application.workflow.completion
+                orchestrator.evidence_authority = application.workflow.completion.evidence_authority
                 _app.state.approval_application = application
                 _app.state.worker_graph = application.workflow.graph
                 resources.callback(delattr, _app.state, "approval_application")
@@ -71,28 +80,55 @@ async def lifespan(_app: FastAPI):
                     trigger_app = await resources.enter_async_context(open_trigger_application(
                         business_path=business_path, checkpoint_path=checkpoint_path,
                         event_source=event_source, workflow=application.workflow,
+                        orchestrator=orchestrator,
                     ))
                     _app.state.trigger_application = trigger_app
                     resources.callback(delattr, _app.state, "trigger_application")
+                await orchestrator.start()
+                _app.state.orchestrator = orchestrator
+                resources.callback(delattr, _app.state, "orchestrator")
+                resources.push_async_callback(orchestrator.shutdown)
             elif event_source is not None:
+                orchestrator = AsyncOrchestrator(
+                    business_path,
+                    retrieve=getattr(_app.state, "document_retriever", None),
+                )
+                resources.callback(orchestrator.release_owner_lock)
                 trigger_app = await resources.enter_async_context(open_trigger_application(
                     business_path=business_path, checkpoint_path=checkpoint_path,
                     event_source=event_source, retrieve=getattr(_app.state, "document_retriever", None),
+                    orchestrator=orchestrator,
                 ))
+                orchestrator.completion = trigger_app.dispatcher.workflow.completion
+                orchestrator.evidence_authority = trigger_app.dispatcher.workflow.completion.evidence_authority
+                await orchestrator.start()
+                _app.state.orchestrator = orchestrator
                 _app.state.trigger_application = trigger_app
                 _app.state.worker_graph = trigger_app.dispatcher.workflow.graph
+                resources.callback(delattr, _app.state, "orchestrator")
                 resources.callback(delattr, _app.state, "trigger_application")
                 resources.callback(delattr, _app.state, "worker_graph")
+                resources.push_async_callback(orchestrator.shutdown)
             elif checkpoint_path:
                 saver = await resources.enter_async_context(
                     open_checkpointer(checkpoint_path, business_path=business_path)
                 )
+                orchestrator = AsyncOrchestrator(
+                    business_path,
+                    retrieve=getattr(_app.state, "document_retriever", None),
+                    lazy_start=True,
+                )
+                resources.callback(orchestrator.release_owner_lock)
+                _app.state.orchestrator = orchestrator
                 _app.state.worker_graph = build_graph(
                     db_path=business_path,
                     retrieve=getattr(_app.state, "document_retriever", None),
                     checkpointer=saver,
+                    orchestrator=orchestrator,
                 )
+                resources.callback(delattr, _app.state, "orchestrator")
                 resources.callback(delattr, _app.state, "worker_graph")
+                resources.push_async_callback(orchestrator.shutdown)
             yield
     finally:
         if index_path:

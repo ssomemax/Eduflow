@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from eduflow.api.model_client import InvalidModelResponseError, usage_logger
+from eduflow.orchestration.budget import effective_model_timeout
 from eduflow.tools.course_tools import GetCourseScheduleArgs, SearchCourseNotesArgs
 from eduflow.api.schemas import TeachingAnswer, TokenUsage
 from eduflow.retrieval.index import RetrievalError, RetrievalHit
@@ -346,6 +347,9 @@ async def run_qa(
             for round_number in range(1, turn_limit + 1):
                 turn_count += 1
                 turn_usage.append(TokenUsage(input_tokens=None, output_tokens=None))
+                call_timeout = effective_model_timeout(timeout)
+                if call_timeout != timeout and hasattr(client, "timeout"):
+                    client.timeout = httpx.Timeout(call_timeout)
                 payload, usage = await request_model_turn(
                     client,
                     base_url=base_url,

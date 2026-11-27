@@ -8,6 +8,9 @@ _MESSAGES = {
     "PERSISTENCE_UNAVAILABLE": "Trigger event storage is unavailable",
     "INVALID_DISPATCH_RESERVATION": "Dispatch reservation does not match a valid persisted reservation",
     "DISPATCH_FAILED": "Trigger task dispatch failed",
+    "QUEUE_FULL": "Scheduler queue capacity is full; retry after capacity is available",
+    "SCHEDULER_UNAVAILABLE": "Scheduler intake is currently unavailable",
+    "INVALID_TASK_SPEC": "Trigger task specification is invalid",
 }
 
 

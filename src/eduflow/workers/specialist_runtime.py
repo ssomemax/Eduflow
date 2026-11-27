@@ -10,6 +10,7 @@ import httpx
 from pydantic import ValidationError
 from eduflow.api.model_client import InvalidModelResponseError, log_usage, request_model_turn
 from eduflow.api.schemas import TokenUsage
+from eduflow.orchestration.budget import effective_model_timeout
 from eduflow.storage import sqlite_store as store
 from eduflow.workers.qa import aggregate_usage
 from .rejection_metadata import build_rejection_metadata
@@ -47,7 +48,7 @@ class WorkerSession:
         self.call_limit = call_limit
         self.model = os.environ["EDUFLOW_MODEL"]
         self.base_url = os.environ.get("EDUFLOW_OLLAMA_URL", "http://127.0.0.1:11434")
-        self.timeout = float(os.environ.get("EDUFLOW_MODEL_TIMEOUT_SECONDS", "45"))
+        self.timeout = float(os.environ.get("EDUFLOW_MODEL_TIMEOUT_SECONDS", "30"))
         self.turn_usage: list[TokenUsage] = []
         self.reason = "WORKER_FAILED"
         self.finished = False
@@ -102,6 +103,9 @@ class WorkerSession:
             {"role": "user", "content": json.dumps(data, ensure_ascii=True)},
         ]
         try:
+            call_timeout = effective_model_timeout(self.timeout)
+            if call_timeout != self.timeout and hasattr(client, "timeout"):
+                client.timeout = httpx.Timeout(call_timeout)
             payload, usage = await request_model_turn(
                 client, base_url=self.base_url, model=self.model, messages=messages,
                 response_schema=schema.model_json_schema(),

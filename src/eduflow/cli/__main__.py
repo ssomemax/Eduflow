@@ -9,10 +9,11 @@ import sys
 from pydantic import ValidationError
 
 from eduflow.approval.application import (
-    DecisionBody, DecisionResponse, ErrorResponse, ReplacementBody,
+    DecisionBody, DecisionResponse, ErrorDetail, ErrorResponse, ReplacementBody,
     open_approval_application, reviewer_config, safe_error,
 )
 from eduflow.approval.errors import ApprovalServiceError
+from eduflow.orchestration.scheduler_errors import SchedulerError
 from eduflow.triggers.application import (
     RiskTriggerSubmitResponse,
     TriggerDispatchSummary,
@@ -128,12 +129,14 @@ async def _run_trigger(args):
             raw_body = sys.stdin.read(300_001)
             if len(raw_body) > 300_000:
                 raise TriggerError("INVALID_EVENT")
-            receipt, reservation = await application.accept_assignment_event(raw_body, token=token)
-            summary = None
-            scheduled = False
-            if not args.no_dispatch and reservation is not None:
-                scheduled = True
-                summary = await application.dispatch_now(reservation)
+            if args.no_dispatch:
+                receipt, _ = await application.accept_assignment_event(raw_body, token=token)
+                return TriggerSubmitResponse(
+                    receipt=receipt, dispatch_scheduled=False, dispatch=None,
+                )
+            receipt, scheduled, summary = await application.submit_assignment_event(
+                raw_body, token=token, wait=True,
+            )
             return TriggerSubmitResponse(
                 receipt=receipt, dispatch_scheduled=scheduled, dispatch=summary,
             )
@@ -142,12 +145,14 @@ async def _run_trigger(args):
             raw_body = sys.stdin.read(300_001)
             if len(raw_body) > 300_000:
                 raise TriggerError("INVALID_EVENT")
-            receipt, reservation, risk_case = await application.accept_risk_event(raw_body, token=token)
-            summary = None
-            scheduled = False
-            if not args.no_dispatch and reservation is not None:
-                scheduled = True
-                summary = await application.dispatch_now(reservation)
+            if args.no_dispatch:
+                receipt, _, risk_case = await application.accept_risk_event(raw_body, token=token)
+                return RiskTriggerSubmitResponse(
+                    receipt=receipt, risk_case=risk_case, dispatch_scheduled=False, dispatch=None,
+                )
+            receipt, risk_case, scheduled, summary = await application.submit_risk_event(
+                raw_body, token=token, wait=True,
+            )
             return RiskTriggerSubmitResponse(
                 receipt=receipt, risk_case=risk_case, dispatch_scheduled=scheduled, dispatch=summary,
             )
@@ -173,6 +178,10 @@ def main(argv=None) -> int:
         return 1
     except TriggerError as error:
         print(ErrorResponse(error=trigger_error_detail(error)).model_dump_json(exclude_none=True))
+        return 1
+    except SchedulerError as error:
+        detail = ErrorDetail(code=error.code, message=str(error))
+        print(ErrorResponse(error=detail).model_dump_json(exclude_none=True))
         return 1
     except Exception:
         print(ErrorResponse(error=safe_error(ApprovalServiceError("PERSISTENCE_UNAVAILABLE")))

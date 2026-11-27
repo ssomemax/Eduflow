@@ -13,6 +13,8 @@ from eduflow.orchestration.checkpointing import open_checkpointer
 from eduflow.orchestration.completion import CompletionService
 from eduflow.orchestration.graph import build_graph
 from eduflow.orchestration.review import ReviewProgress, ReviewWorkflow
+from eduflow.orchestration.scheduler import AsyncOrchestrator
+from eduflow.orchestration.scheduler_schemas import SchedulerConfig
 from eduflow.storage.sqlite_store import initialize_database
 from eduflow.triggers.risk_authority import SqliteEvidenceAuthority
 
@@ -211,6 +213,7 @@ def reviewer_config() -> ReviewerConfig | None:
 @asynccontextmanager
 async def open_approval_application(
     *, business_path, checkpoint_path, reviewer: ReviewerConfig, retrieve=None, evidence_authority=None,
+    orchestrator: AsyncOrchestrator | None = None, scheduler_config: SchedulerConfig | None = None,
 ):
     if not checkpoint_path or not business_path:
         raise ApprovalServiceError("PERSISTENCE_UNAVAILABLE")
@@ -218,7 +221,16 @@ async def open_approval_application(
         approvals = ApprovalService(business_path, reviewer_id=reviewer.reviewer_id, reviewer_token=reviewer.token)
     except ValueError:
         raise ApprovalServiceError("PERSISTENCE_UNAVAILABLE") from None
+    owns_orchestrator = orchestrator is None
     async with AsyncExitStack() as resources:
+        if orchestrator is None:
+            orchestrator = AsyncOrchestrator(
+                business_path,
+                config=scheduler_config,
+                retrieve=retrieve,
+                evidence_authority=evidence_authority,
+            )
+            resources.callback(orchestrator.release_owner_lock)
         try:
             saver = await resources.enter_async_context(open_checkpointer(checkpoint_path, business_path=business_path))
             initialize_database(business_path)
@@ -226,12 +238,18 @@ async def open_approval_application(
             raise ApprovalServiceError("PERSISTENCE_UNAVAILABLE") from None
         authority = evidence_authority if evidence_authority is not None else SqliteEvidenceAuthority(business_path)
         completion = CompletionService(approvals, evidence_authority=authority)
+        if owns_orchestrator:
+            orchestrator.completion = completion
+            orchestrator.evidence_authority = authority
+            await orchestrator.start()
         graph = build_graph(
             db_path=business_path, checkpointer=saver, retrieve=retrieve,
-            evidence_authority=authority, completion=completion,
+            evidence_authority=authority, completion=completion, orchestrator=orchestrator,
         )
         application = ApprovalApplication(approvals, ReviewWorkflow(graph, completion))
         try:
             yield application
         finally:
+            if owns_orchestrator:
+                await orchestrator.shutdown()
             await application.close()
