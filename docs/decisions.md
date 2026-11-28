@@ -41,3 +41,9 @@ Within a section, combine adjacent whole paragraphs in order until the next woul
 ## P2 retrieval backend ratification
 
 P2 evaluation and runtime retrieval standardize on D5's pinned offline local dense embedding backend ([bge.py](../src/eduflow/retrieval/bge.py) and [index.py](../src/eduflow/retrieval/index.py)) using `BAAI/bge-small-en-v1.5` (weights revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`, `cls-no-query-prefix-v1`, `local_files_only=True`, 384-dimensional normalized cosine similarity with deterministic tie-breaking by `document_id`, `document_version`, and `chunk_id` over `<= 180`-word section-bounded passages). This supersedes the earlier P1 candidate lexical-only wording in [workflows](workflows.md#retrieval-and-model-boundary).
+
+## Stage C3 execution budget lock
+
+Based on Op 3A live calibration against `qwen3.5:9b` (`100% GPU` offload on RTX 5060: `5/5` solo DEV runs passing under `60/30/15`, `3/3` mixed concurrent batch completing in `30.0026s`, and clean `15.0249s` graceful shutdown drain leaving `0` nonterminal tasks), production `SchedulerConfig` defaults in [scheduler_schemas.py](../src/eduflow/orchestration/scheduler_schemas.py) remain locked at `60.0s` Worker deadline, `30.0s` model-call cap, and `15.0s` shutdown grace (`max_active=3`, `max_queued=32`).
+
+Hardware caveat: submitting 3 simultaneous multi-step Lesson Preparation or Grading tasks on a single 8 GiB local GPU serializes Ollama calls and can exceed `60.0s` through GPU queue contention. Held-out P2 AI-quality evaluations therefore run sequentially at `max_active=1` to measure model quality cleanly without single-GPU serialization distortion.

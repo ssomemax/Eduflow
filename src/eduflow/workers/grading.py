@@ -58,6 +58,12 @@ async def run_grading(
                     "request": request.model_dump(mode="json"), "attempt": attempt,
                     "corrections": corrections,
                     "previous_valid_draft": latest.model_dump() if latest is not None else None,
+                    "instruction": (
+                        "Assess every rubric criterion strictly from submission_evidence, cite exact evidence keys, "
+                        "set needs_teacher_review=true, and keep uncertainty empty unless genuine scoring ambiguity exists. "
+                        "If corrections is non-empty, revise the affected explanations, scores, or feedback_draft to address "
+                        "those issues rather than repeating previous_valid_draft unchanged."
+                    ),
                 })
                 run.event("GRADING_DRAFT", {"attempt": attempt, "draft": draft.model_dump()})
                 try:
@@ -69,7 +75,14 @@ async def run_grading(
                 latest = candidate
                 evaluation = await run.call(client, "grading evaluation", EvaluationResult, {
                     "request": request.model_dump(mode="json"), "draft": latest.model_dump(),
-                    "instruction": "Check criterion evidence and grading quality; deterministic score rules have already run.",
+                    "instruction": (
+                        "Verify that each criterion score, explanation, and feedback_draft is factually supported by the "
+                        "supplied submission_evidence and aligns with the rubric. Deterministic score rules and schema checks "
+                        "have already run. Read the full feedback_draft carefully before claiming an omission. "
+                        "Set passed=true with empty issues=[] and suggested_corrections=[] whenever the scores, cited evidence, "
+                        "and feedback are accurate and rubric-aligned; reject (passed=false) only for factual errors, "
+                        "unsupported or contradicted scores, or rubric misalignment—not minor wording preferences."
+                    ),
                 })
                 run.event("EVALUATION", {"attempt": attempt, "evaluation": evaluation.model_dump()})
                 corrections = evaluation_issues(evaluation, request)
