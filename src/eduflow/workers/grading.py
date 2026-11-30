@@ -59,10 +59,17 @@ async def run_grading(
                     "corrections": corrections,
                     "previous_valid_draft": latest.model_dump() if latest is not None else None,
                     "instruction": (
-                        "Assess every rubric criterion strictly from submission_evidence, cite exact evidence keys, "
-                        "set needs_teacher_review=true, and keep uncertainty empty unless genuine scoring ambiguity exists. "
-                        "If corrections is non-empty, revise the affected explanations, scores, or feedback_draft to address "
-                        "those issues rather than repeating previous_valid_draft unchanged."
+                        "Score every rubric criterion strictly against submission_evidence using the rubric's "
+                        "explicit requirements and point deduction conditions. Treat supplied submission_evidence "
+                        "lines as the student's actual work product (do not penalize brevity solely for concise "
+                        "format when stated requirements are satisfied, and do not award full marks when any "
+                        "required element, calculation, edge case, citation, or justification is missing, partial, "
+                        "or incorrect). Apply proportional deductions strictly as specified in each criterion, "
+                        "cite exact submission_evidence keys, ensure each score is within [0, maximum], include "
+                        "every criterion once, set needs_teacher_review=true, and keep uncertainty empty unless "
+                        "genuine ambiguity exists. If corrections is non-empty, revise the affected scores, "
+                        "explanations, or feedback_draft to address those issues rather than repeating "
+                        "previous_valid_draft unchanged."
                     ),
                 })
                 run.event("GRADING_DRAFT", {"attempt": attempt, "draft": draft.model_dump()})
@@ -76,12 +83,15 @@ async def run_grading(
                 evaluation = await run.call(client, "grading evaluation", EvaluationResult, {
                     "request": request.model_dump(mode="json"), "draft": latest.model_dump(),
                     "instruction": (
-                        "Verify that each criterion score, explanation, and feedback_draft is factually supported by the "
-                        "supplied submission_evidence and aligns with the rubric. Deterministic score rules and schema checks "
-                        "have already run. Read the full feedback_draft carefully before claiming an omission. "
-                        "Set passed=true with empty issues=[] and suggested_corrections=[] whenever the scores, cited evidence, "
-                        "and feedback are accurate and rubric-aligned; reject (passed=false) only for factual errors, "
-                        "unsupported or contradicted scores, or rubric misalignment—not minor wording preferences."
+                        "Verify that each criterion score, deduction, explanation, and feedback_draft accurately "
+                        "reflects submission_evidence and the rubric's explicit deduction conditions. Deterministic "
+                        "score bounds and schema checks have already run. Flag both unwarranted full credit "
+                        "(when a rubric requirement or detail is missing or wrong) and unwarranted harsh/zero "
+                        "scores (when supplied evidence clearly satisfies part or all of the criterion). Read "
+                        "the full feedback_draft carefully before claiming an omission. Set passed=true with "
+                        "issues=[] and suggested_corrections=[] whenever criterion deductions, arithmetic, cited "
+                        "evidence, and feedback align fairly with the rubric; reject (passed=false) only for "
+                        "scoring/rubric misalignment, factual errors, or unsupported claims."
                     ),
                 })
                 run.event("EVALUATION", {"attempt": attempt, "evaluation": evaluation.model_dump()})

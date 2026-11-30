@@ -27,9 +27,8 @@ from eduflow.workers.specialist_schemas import (
     GradingDraft, GradingOutcome, GradingRequest, LessonPlan, LessonRequest, LessonResult, PlanStep, StepResult, Rubric,
 )
 
-from _p2_common import ROOT, default_output_path, runtime_metadata, verify_p2_freeze, write_report
+from _p2_common import ROOT, default_output_path, resolve_p2_suite, runtime_metadata, verify_p2_freeze, write_report
 
-CASE_FILE = "data/synthetic/p2/routing_cases.json"
 TOKEN = "p2-eval-operator-token"
 
 
@@ -57,9 +56,10 @@ def _seed_routing_submissions(db: Path, cases: list[dict]) -> None:
             seed_assignment(db, req, content_ref=f"ref-{sub_id}", recipient=None)
 
 
-async def evaluate_routing(*, mode: str, freeze_path: Path | None = None) -> dict:
-    freeze_info = verify_p2_freeze([CASE_FILE], freeze_path=freeze_path)
-    cases = json.loads((ROOT / CASE_FILE).read_text(encoding="utf-8"))["cases"]
+async def evaluate_routing(*, mode: str, suite: str = "p2_v1", freeze_path: Path | None = None) -> dict:
+    case_file, default_freeze = resolve_p2_suite(suite, "routing_cases.json")
+    freeze_info = verify_p2_freeze([case_file], freeze_path=freeze_path or default_freeze)
+    cases = json.loads((ROOT / case_file).read_text(encoding="utf-8"))["cases"]
     by_text = {c["text"]: c for c in cases}
 
     async def mock_router_turn(client, *, base_url, model, messages, tools=None, think=None, response_schema=None):
@@ -67,22 +67,26 @@ async def evaluate_routing(*, mode: str, freeze_path: Path | None = None) -> dic
         case = by_text[user_payload["text"]]
         if case["expected_disposition"] == "CLARIFICATION":
             out = {"disposition": "CLARIFICATION", "workers": [], "clarification": "Please specify the exact target.", "reason": "Underspecified request."}
-        elif case["expected_workers"] == ["RAG_QA"]:
-            out = {"disposition": "DISPATCH", "workers": [{"worker_type": "RAG_QA", "query": case["text"]}], "reason": "Policy/concept Q&A."}
-        elif case["expected_workers"] == ["ASSIGNMENT_GRADING"]:
-            out = {"disposition": "DISPATCH", "workers": [{"worker_type": "ASSIGNMENT_GRADING", "submission_id": case["submission_refs"][0]["submission_id"]}], "reason": "Assignment grading."}
         else:
-            out = {
-                "disposition": "DISPATCH",
-                "workers": [{
-                    "worker_type": "LESSON_PREPARATION",
-                    "lesson_course_id": "CS210",
-                    "lesson_topic": case["text"],
-                    "lesson_objectives": ["Meet the stated instructional objective"],
-                    "lesson_audience": "Undergraduate learners",
-                }],
-                "reason": "Lesson preparation.",
-            }
+            workers = []
+            sub_idx = 0
+            for wtype in case["expected_workers"]:
+                if wtype == "RAG_QA":
+                    workers.append({"worker_type": "RAG_QA", "query": case["text"]})
+                elif wtype == "ASSIGNMENT_GRADING":
+                    refs = case.get("submission_refs", [])
+                    sid = refs[min(sub_idx, len(refs) - 1)]["submission_id"]
+                    sub_idx += 1
+                    workers.append({"worker_type": "ASSIGNMENT_GRADING", "submission_id": sid})
+                else:
+                    workers.append({
+                        "worker_type": "LESSON_PREPARATION",
+                        "lesson_course_id": "CS210" if suite == "p2_v1" else "ALG150",
+                        "lesson_topic": case["text"],
+                        "lesson_objectives": ["Meet the stated instructional objective"],
+                        "lesson_audience": "Undergraduate learners",
+                    })
+            out = {"disposition": "DISPATCH", "workers": workers, "reason": "Mock dispatch."}
         return ({"message": {"role": "assistant", "content": json.dumps(out)}}, TokenUsage(input_tokens=40, output_tokens=20))
 
     async def noop_qa(query: str, **kwargs):
@@ -165,7 +169,7 @@ async def evaluate_routing(*, mode: str, freeze_path: Path | None = None) -> dic
                     else:
                         matched = (
                             observed_disp == "DISPATCH"
-                            and observed_workers == c["expected_workers"]
+                            and sorted(observed_workers) == sorted(c["expected_workers"])
                             and len(resp.task_ids) == len(c["expected_workers"])
                         )
                     if matched:
@@ -210,6 +214,7 @@ async def evaluate_routing(*, mode: str, freeze_path: Path | None = None) -> dic
 
     return {
         "gate": "Routing",
+        "suite": suite,
         "track": "AI_QUALITY" if mode == "live" else "MOCK_HARNESS",
         "mode": mode,
         "status": status,
@@ -248,10 +253,11 @@ def _to_markdown(report: dict) -> str:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("mock", "live"), default="mock")
+    parser.add_argument("--suite", choices=("p2_v1", "p2_v2"), default="p2_v1")
     parser.add_argument("--output", type=Path, default=default_output_path("routing"))
     parser.add_argument("--markdown", type=Path, default=None)
     args = parser.parse_args(argv)
-    report = asyncio.run(evaluate_routing(mode=args.mode))
+    report = asyncio.run(evaluate_routing(mode=args.mode, suite=args.suite))
     write_report(report, args.output, markdown_path=args.markdown, markdown_text=_to_markdown(report))
     print(json.dumps({"status": report["status"], "mode": report["mode"], **report["metrics"]}))
     return 0 if report["status"] in ("PASS", "MOCK_HARNESS_CHECK") else 1

@@ -28,16 +28,16 @@ from eduflow.workers import specialist_runtime
 from eduflow.workers.grading import validate_grading_draft
 from eduflow.workers.specialist_schemas import GradingDraft, GradingRequest
 
-from _p2_common import ROOT, default_output_path, runtime_metadata, verify_p2_freeze, write_report
+from _p2_common import ROOT, default_output_path, resolve_p2_suite, runtime_metadata, verify_p2_freeze, write_report
 
-CASE_FILE = "data/synthetic/p2/grading_cases.json"
 REV_ID = "p2-grading-reviewer"
 REV_TOKEN = "p2-grading-reviewer-token"
 
 
-async def evaluate_grading(*, mode: str, freeze_path: Path | None = None) -> dict:
-    freeze_info = verify_p2_freeze([CASE_FILE], freeze_path=freeze_path)
-    cases = json.loads((ROOT / CASE_FILE).read_text(encoding="utf-8"))["cases"]
+async def evaluate_grading(*, mode: str, suite: str = "p2_v1", freeze_path: Path | None = None) -> dict:
+    case_file, default_freeze = resolve_p2_suite(suite, "grading_cases.json")
+    freeze_info = verify_p2_freeze([case_file], freeze_path=freeze_path or default_freeze)
+    cases = json.loads((ROOT / case_file).read_text(encoding="utf-8"))["cases"]
     by_sub = {c["request"]["submission_id"]: c for c in cases}
 
     async def mock_model_turn(client, *, base_url, model, messages, tools=None, think=None, response_schema=None):
@@ -143,8 +143,8 @@ async def evaluate_grading(*, mode: str, freeze_path: Path | None = None) -> dic
             cfg = SchedulerConfig(
                 max_active=1,
                 max_queued=4,
-                default_worker_timeout_seconds=120.0 if mode == "live" else 60.0,
-                default_model_timeout_seconds=60.0 if mode == "live" else 30.0,
+                default_worker_timeout_seconds=60.0,
+                default_model_timeout_seconds=30.0,
             )
 
             observed_status = None
@@ -259,6 +259,7 @@ async def evaluate_grading(*, mode: str, freeze_path: Path | None = None) -> dic
 
     return {
         "gate": "Grading Agreement, Bounds & Completeness",
+        "suite": suite,
         "track": "AI_QUALITY" if mode == "live" else "MOCK_HARNESS",
         "mode": mode,
         "status": status,
@@ -306,10 +307,11 @@ def _to_markdown(report: dict) -> str:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("mock", "live"), default="mock")
+    parser.add_argument("--suite", choices=("p2_v1", "p2_v2"), default="p2_v1")
     parser.add_argument("--output", type=Path, default=default_output_path("grading"))
     parser.add_argument("--markdown", type=Path, default=None)
     args = parser.parse_args(argv)
-    report = asyncio.run(evaluate_grading(mode=args.mode))
+    report = asyncio.run(evaluate_grading(mode=args.mode, suite=args.suite))
     write_report(report, args.output, markdown_path=args.markdown, markdown_text=_to_markdown(report))
     print(json.dumps({"status": report["status"], "mode": report["mode"], **report["metrics"]}))
     return 0 if report["status"] in ("PASS", "MOCK_HARNESS_CHECK") else 1

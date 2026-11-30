@@ -1,0 +1,1008 @@
+{
+  "schema_version": "eduflow-p2v2-grading-v1",
+  "institution": "Westmere Technical Institute",
+  "split": "HELD_OUT",
+  "provenance": "Brand-new synthetic multi-tier unseen grading cases authored for P2 Op 3C.",
+  "cases": [
+    {
+      "case_id": "P2V2-GRADE-01",
+      "split": "HELD_OUT",
+      "quality_tier": "strong",
+      "content_ref": "wm-ref-wm-grade-01-r1",
+      "recipient": {
+        "student_id": "wm-stu-01",
+        "course_id": "ALG150",
+        "recipient_id": "wm-stu-01",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "wm-stu-01",
+        "course_id": "ALG150",
+        "assignment_id": "wm-a01",
+        "submission_id": "wm-grade-01",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Characteristic equation det(A - lambda*I) = (2-lambda)^2 - 1 = 0 yields eigenvalues lambda=3 and lambda=1.",
+          "line-2": "Eigenvectors are [1, 1]^T for lambda=3 and [1, -1]^T for lambda=1; their dot product is 0 so they are orthogonal."
+        },
+        "rubric": {
+          "rubric_id": "wm-r01",
+          "version": "wm-v1",
+          "course_id": "ALG150",
+          "assignment_id": "wm-a01",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Eigenvalue calculation (10 pts): set up det(A - lambda*I)=0 (5 pts) and solve both eigenvalues (5 pts). Deduct 5 pts for each missing component.",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Eigenvectors & orthogonality (10 pts): give valid nonzero eigenvectors (6 pts) and verify dot-product orthogonality (4 pts).",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 10.0,
+        "C2": 10.0
+      },
+      "reference_total": 20.0,
+      "maximum_total": 20.0,
+      "reference_normalized": 100.0,
+      "reference_rationale": "All requirements satisfied completely: 10/10 + 10/10 = 20/20 (100%)."
+    },
+    {
+      "case_id": "P2V2-GRADE-02",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "wm-ref-wm-grade-02-r1",
+      "recipient": {
+        "student_id": "wm-stu-02",
+        "course_id": "ALG150",
+        "recipient_id": "wm-parent-02",
+        "recipient_kind": "PARENT"
+      },
+      "request": {
+        "student_id": "wm-stu-02",
+        "course_id": "ALG150",
+        "assignment_id": "wm-a02",
+        "submission_id": "wm-grade-02",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Final solved values are x=2 and y=1 for the 2x2 linear system.",
+          "line-2": "Upper-triangular result shown, but row-reduction multipliers and back-substitution check are omitted."
+        },
+        "rubric": {
+          "rubric_id": "wm-r02",
+          "version": "wm-v1",
+          "course_id": "ALG150",
+          "assignment_id": "wm-a02",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Final solution accuracy (10 pts): state exact values x=2 and y=1 (deduct 5 pts per wrong coordinate).",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Elimination justification (10 pts): list explicit row operations (5 pts) and verify via back-substitution check (5 pts). Partial 5 pts if final triangular form shown without operations or check.",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 10.0,
+        "C2": 5.0
+      },
+      "reference_total": 15.0,
+      "maximum_total": 20.0,
+      "reference_normalized": 75.0,
+      "reference_rationale": "C1 exact (10/10); C2 omitted explicit multipliers and check but showed triangular reduction (5/10). Total 15/20 = 75%."
+    },
+    {
+      "case_id": "P2V2-GRADE-03",
+      "split": "HELD_OUT",
+      "quality_tier": "weak",
+      "content_ref": "wm-ref-wm-grade-03-r1",
+      "recipient": {
+        "student_id": "wm-stu-03",
+        "course_id": "CHEM205",
+        "recipient_id": "wm-stu-03",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "wm-stu-03",
+        "course_id": "CHEM205",
+        "assignment_id": "wm-a03",
+        "submission_id": "wm-grade-03",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Computed moles of titrant cleanly: 0.0250 L * 0.100 M NaOH = 0.00250 mol NaOH.",
+          "line-2": "Missing balanced neutralization equation and failed to divide by the 10.0 mL analyte sample volume."
+        },
+        "rubric": {
+          "rubric_id": "wm-r03",
+          "version": "wm-v1",
+          "course_id": "CHEM205",
+          "assignment_id": "wm-a03",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Titrant moles computation (10 pts): convert mL to L accurately (5 pts) and compute 0.00250 mol NaOH (5 pts).",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Stoichiometry and analyte molarity (15 pts): provide balanced 1:1 reaction equation (5 pts) and compute molarity using analyte volume (10 pts). Award 0 pts if both balanced equation and volume division are absent.",
+              "maximum": 15.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 10.0,
+        "C2": 0.0
+      },
+      "reference_total": 10.0,
+      "maximum_total": 25.0,
+      "reference_normalized": 40.0,
+      "reference_rationale": "C1 complete (10/10); C2 missing balanced equation and volume division (0/15). Total 10/25 = 40%."
+    },
+    {
+      "case_id": "P2V2-GRADE-04",
+      "split": "HELD_OUT",
+      "quality_tier": "strong",
+      "content_ref": "wm-ref-wm-grade-04-r1",
+      "recipient": {
+        "student_id": "wm-stu-04",
+        "course_id": "ECON210",
+        "recipient_id": "wm-parent-04",
+        "recipient_kind": "PARENT"
+      },
+      "request": {
+        "student_id": "wm-stu-04",
+        "course_id": "ECON210",
+        "assignment_id": "wm-a04",
+        "submission_id": "wm-grade-04",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Midpoint formula gives %Delta Q = -20/90 = -22.22% and %Delta P = +2/11 = +18.18%, so price elasticity E = -1.22.",
+          "line-2": "Since |E| > 1, demand is price elastic, meaning a price hike reduces total revenue.",
+          "line-3": "Explicit P*Q revenue comparison table ($1000 vs $960) was omitted."
+        },
+        "rubric": {
+          "rubric_id": "wm-r04",
+          "version": "wm-v1",
+          "course_id": "ECON210",
+          "assignment_id": "wm-a04",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Midpoint calculation (15 pts): compute %Delta Q (5 pts), %Delta P (5 pts), and elasticity -1.22 (5 pts).",
+              "maximum": 15.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Economic interpretation & verification (15 pts): classify elastic demand |E|>1 (6 pts), state inverse revenue direction (6 pts), and include numeric R=P*Q comparison (3 pts). Deduct 3 pts if numeric P*Q table is omitted.",
+              "maximum": 15.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 15.0,
+        "C2": 12.0
+      },
+      "reference_total": 27.0,
+      "maximum_total": 30.0,
+      "reference_normalized": 90.0,
+      "reference_rationale": "C1 exact (15/15); C2 omitted numeric P*Q verification (-3 pts -> 12/15). Total 27/30 = 90%."
+    },
+    {
+      "case_id": "P2V2-GRADE-05",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "wm-ref-wm-grade-05-r1",
+      "recipient": {
+        "student_id": "wm-stu-05",
+        "course_id": "WEB220",
+        "recipient_id": "wm-stu-05",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "wm-stu-05",
+        "course_id": "WEB220",
+        "assignment_id": "wm-a05",
+        "submission_id": "wm-grade-05",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Configures session cookie with HttpOnly=True and Secure=True and SameSite=Lax.",
+          "line-2": "No server-side anti-CSRF token check or custom-header check implemented on mutating POST endpoints."
+        },
+        "rubric": {
+          "rubric_id": "wm-r05",
+          "version": "wm-v1",
+          "course_id": "WEB220",
+          "assignment_id": "wm-a05",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Cookie hardening (10 pts): set HttpOnly (5 pts) and Secure (5 pts) attributes.",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "CSRF endpoint defense (15 pts): specify SameSite=Lax or Strict cookie attribute (6 pts) AND verify a server-side CSRF token on state-changing POST routes (9 pts). Deduct 9 pts if POST token validation is missing.",
+              "maximum": 15.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 10.0,
+        "C2": 6.0
+      },
+      "reference_total": 16.0,
+      "maximum_total": 25.0,
+      "reference_normalized": 64.0,
+      "reference_rationale": "C1 full credit (10/10); C2 has SameSite=Lax (6 pts) but lacks POST CSRF token verification (-9 pts -> 6/15). Total 16/25 = 64%."
+    },
+    {
+      "case_id": "P2V2-GRADE-06",
+      "split": "HELD_OUT",
+      "quality_tier": "strong",
+      "content_ref": "wm-ref-wm-grade-06-r1",
+      "recipient": {
+        "student_id": "wm-stu-06",
+        "course_id": "SYS310",
+        "recipient_id": "wm-parent-06",
+        "recipient_kind": "PARENT"
+      },
+      "request": {
+        "student_id": "wm-stu-06",
+        "course_id": "SYS310",
+        "assignment_id": "wm-a06",
+        "submission_id": "wm-grade-06",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Identifies all four Coffman conditions: mutual exclusion, hold-and-wait, no preemption, and circular wait.",
+          "line-2": "Breaks circular wait by enforcing global ascending lock-acquisition order (lock A always acquired before lock B).",
+          "line-3": "Does not discuss livelock/starvation trade-offs or rollback cost if out-of-order requests arrive."
+        },
+        "rubric": {
+          "rubric_id": "wm-r06",
+          "version": "wm-v1",
+          "course_id": "SYS310",
+          "assignment_id": "wm-a06",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Coffman conditions (20 pts): name and accurately cover all four deadlock conditions (5 pts each).",
+              "maximum": 20.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Prevention mechanism & trade-off (30 pts): give valid global lock-ordering strategy breaking circular wait (25 pts) and analyze overhead or starvation/ordering trade-offs (5 pts). Deduct 5 pts if trade-off analysis is absent.",
+              "maximum": 30.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 20.0,
+        "C2": 25.0
+      },
+      "reference_total": 45.0,
+      "maximum_total": 50.0,
+      "reference_normalized": 90.0,
+      "reference_rationale": "C1 complete (20/20); C2 lock-ordering strategy sound (25 pts) without trade-off analysis (-5 pts -> 25/30). Total 45/50 = 90%."
+    },
+    {
+      "case_id": "P2V2-GRADE-07",
+      "split": "HELD_OUT",
+      "quality_tier": "weak",
+      "content_ref": "wm-ref-wm-grade-07-r1",
+      "recipient": {
+        "student_id": "wm-stu-07",
+        "course_id": "GEO180",
+        "recipient_id": "wm-stu-07",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "wm-stu-07",
+        "course_id": "GEO180",
+        "assignment_id": "wm-a07",
+        "submission_id": "wm-grade-07",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Defines WGS84 as a geographic datum using latitude and longitude degrees.",
+          "line-2": "Incorrectly claims WGS84 preserves area directly in square meters without projecting to UTM.",
+          "line-3": "Omitted coordinate transformation code and distance distortion example."
+        },
+        "rubric": {
+          "rubric_id": "wm-r07",
+          "version": "wm-v1",
+          "course_id": "GEO180",
+          "assignment_id": "wm-a07",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Datum definition (10 pts): identify WGS84 as geographic coordinate system in degrees (5 pts) and explain meter/zone difference from UTM (5 pts). Deduct 5 pts for confusing geographic degrees with equal-area meters.",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Projection workflow (10 pts): specify reprojection pipeline step (5 pts) and show distortion impact (5 pts). Award 0 pts if both workflow and distortion example are missing.",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 5.0,
+        "C2": 0.0
+      },
+      "reference_total": 5.0,
+      "maximum_total": 20.0,
+      "reference_normalized": 25.0,
+      "reference_rationale": "C1 correctly identifies WGS84 lat/lon (5 pts) but misclaims area preservation in meters (-5 pts -> 5/10); C2 absent (0/10). Total 5/20 = 25%."
+    },
+    {
+      "case_id": "P2V2-GRADE-08",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "wm-ref-wm-grade-08-r1",
+      "recipient": {
+        "student_id": "wm-stu-08",
+        "course_id": "SOC130",
+        "recipient_id": "wm-parent-08",
+        "recipient_kind": "PARENT"
+      },
+      "request": {
+        "student_id": "wm-stu-08",
+        "course_id": "SOC130",
+        "assignment_id": "wm-a08",
+        "submission_id": "wm-grade-08",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Defines stratified random sampling by academic year strata with proportional sample allocation.",
+          "line-2": "Identifies voluntary response bias from low survey return rate.",
+          "line-3": "Omits concrete non-response weighting adjustment and follow-up protocol."
+        },
+        "rubric": {
+          "rubric_id": "wm-r08",
+          "version": "wm-v1",
+          "course_id": "SOC130",
+          "assignment_id": "wm-a08",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Sampling strategy (40 pts): justify stratification criteria and proportional allocation accurately.",
+              "maximum": 40.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Bias diagnosis & mitigation (60 pts): diagnose non-response bias (30 pts) and specify follow-up/post-stratification weighting mitigation (30 pts). Deduct 30 pts if mitigation is omitted.",
+              "maximum": 60.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 40.0,
+        "C2": 30.0
+      },
+      "reference_total": 70.0,
+      "maximum_total": 100.0,
+      "reference_normalized": 70.0,
+      "reference_rationale": "C1 complete (40/40); C2 diagnoses non-response bias (30 pts) but omits mitigation protocol (-30 pts -> 30/60). Total 70/100 = 70%."
+    },
+    {
+      "case_id": "P2V2-GRADE-09",
+      "split": "HELD_OUT",
+      "quality_tier": "strong",
+      "content_ref": "wm-ref-wm-grade-09-r1",
+      "recipient": {
+        "student_id": "wm-stu-09",
+        "course_id": "NURS240",
+        "recipient_id": "wm-stu-09",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "wm-stu-09",
+        "course_id": "NURS240",
+        "assignment_id": "wm-a09",
+        "submission_id": "wm-grade-09",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Audit schema logs immutable actor_id, patient_chart_id, action_type, UTC timestamp, and justification_reason.",
+          "line-2": "Enforces break-glass emergency override alert sent to privacy officer.",
+          "line-3": "Retention duration is stated as 'long-term' without specifying the concrete minimum retention period (years)."
+        },
+        "rubric": {
+          "rubric_id": "wm-r09",
+          "version": "wm-v1",
+          "course_id": "NURS240",
+          "assignment_id": "wm-a09",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Audit log fields (20 pts): include immutable actor, patient target, action, UTC timestamp, and reason.",
+              "maximum": 20.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Access control & retention policy (20 pts): require emergency override audit alert (18 pts) and state explicit numeric retention duration in years (2 pts). Deduct 2 pts if retention duration is vague.",
+              "maximum": 20.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 20.0,
+        "C2": 18.0
+      },
+      "reference_total": 38.0,
+      "maximum_total": 40.0,
+      "reference_normalized": 95.0,
+      "reference_rationale": "C1 full marks (20/20); C2 override alert solid (18 pts) but vague retention duration (-2 pts -> 18/20). Total 38/40 = 95%."
+    },
+    {
+      "case_id": "P2V2-GRADE-10",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "wm-ref-wm-grade-10-r1",
+      "recipient": {
+        "student_id": "wm-stu-10",
+        "course_id": "CHEM205",
+        "recipient_id": "wm-parent-10",
+        "recipient_kind": "PARENT"
+      },
+      "request": {
+        "student_id": "wm-stu-10",
+        "course_id": "CHEM205",
+        "assignment_id": "wm-a10",
+        "submission_id": "wm-grade-10",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "States Henderson-Hasselbalch pH = pKa + log10([A-]/[HA]) and substitutes pKa=4.76, [A-]=[HA]=0.1 M -> pH=4.76.",
+          "line-2": "When strong acid is added, claims buffer pH stays strictly constant rather than shifting slightly after stoichiometry.",
+          "line-3": "Does not calculate post-addition ratio change."
+        },
+        "rubric": {
+          "rubric_id": "wm-r10",
+          "version": "wm-v1",
+          "course_id": "CHEM205",
+          "assignment_id": "wm-a10",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Initial buffer pH (15 pts): state Henderson-Hasselbalch formula (5 pts) and compute initial pH=4.76 (10 pts).",
+              "maximum": 15.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Strong-acid perturbation (15 pts): explain buffer conversion of A- to HA limiting pH drop (6 pts) and recalculate adjusted log ratio accurately (9 pts). Deduct 9 pts if post-addition calculation is missing or claims zero change.",
+              "maximum": 15.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 15.0,
+        "C2": 6.0
+      },
+      "reference_total": 21.0,
+      "maximum_total": 30.0,
+      "reference_normalized": 70.0,
+      "reference_rationale": "C1 exact (15/15); C2 notes buffer resistance conceptually (6 pts) but lacks recalculation and claims zero shift (-9 pts -> 6/15). Total 21/30 = 70%."
+    },
+    {
+      "case_id": "P2V2-GRADE-11",
+      "split": "HELD_OUT",
+      "quality_tier": "weak",
+      "content_ref": "wm-ref-wm-grade-11-r1",
+      "recipient": {
+        "student_id": "wm-stu-11",
+        "course_id": "SYS310",
+        "recipient_id": "wm-stu-11",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "wm-stu-11",
+        "course_id": "SYS310",
+        "assignment_id": "wm-a11",
+        "submission_id": "wm-grade-11",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Traces FIFO page replacement accurately on reference string [1,2,3,1,4] with 3 frames giving 4 page faults.",
+          "line-2": "Uses FIFO order again for the LRU trace instead of evicting the least recently used frame 2."
+        },
+        "rubric": {
+          "rubric_id": "wm-r11",
+          "version": "wm-v1",
+          "course_id": "SYS310",
+          "assignment_id": "wm-a11",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "FIFO trace (10 pts): show exact frame states and 4 page faults.",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "LRU trace (10 pts): update recency on frame hit (5 pts) and count exact LRU faults (5 pts). Award 0 pts if FIFO eviction is mistakenly repeated for LRU.",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 10.0,
+        "C2": 0.0
+      },
+      "reference_total": 10.0,
+      "maximum_total": 20.0,
+      "reference_normalized": 50.0,
+      "reference_rationale": "C1 FIFO trace correct (10/10); C2 reused FIFO instead of LRU (0/10). Total 10/20 = 50%."
+    },
+    {
+      "case_id": "P2V2-GRADE-12",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "wm-ref-wm-grade-12-r1",
+      "recipient": {
+        "student_id": "wm-stu-12",
+        "course_id": "WEB220",
+        "recipient_id": "wm-parent-12",
+        "recipient_kind": "PARENT"
+      },
+      "request": {
+        "student_id": "wm-stu-12",
+        "course_id": "WEB220",
+        "assignment_id": "wm-a12",
+        "submission_id": "wm-grade-12",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Replaces string-concatenated SQL query with parameterized prepared statement placeholders ($1, $2).",
+          "line-2": "Leaves verbose raw stack-trace SQL error messages returned directly to HTTP 500 client response.",
+          "line-3": "Adds input length validation cleanly on email field."
+        },
+        "rubric": {
+          "rubric_id": "wm-r12",
+          "version": "wm-v1",
+          "course_id": "WEB220",
+          "assignment_id": "wm-a12",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "SQL injection remediation (20 pts): rewrite query using parameterized prepared statements.",
+              "maximum": 20.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Error handling & input validation (30 pts): validate input bounds/format (12 pts) AND suppress internal DB stack traces from client HTTP responses (18 pts). Deduct 18 pts if raw DB errors remain exposed.",
+              "maximum": 30.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 20.0,
+        "C2": 12.0
+      },
+      "reference_total": 32.0,
+      "maximum_total": 50.0,
+      "reference_normalized": 64.0,
+      "reference_rationale": "C1 complete (20/20); C2 adds input validation (12 pts) but leaves internal stack traces exposed (-18 pts -> 12/30). Total 32/50 = 64%."
+    },
+    {
+      "case_id": "P2V2-GRADE-13",
+      "split": "HELD_OUT",
+      "quality_tier": "strong",
+      "content_ref": "wm-ref-wm-grade-13-r1",
+      "recipient": {
+        "student_id": "wm-stu-13",
+        "course_id": "ECON210",
+        "recipient_id": "wm-stu-13",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "wm-stu-13",
+        "course_id": "ECON210",
+        "assignment_id": "wm-a13",
+        "submission_id": "wm-grade-13",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Computes marginal cost MC = d(TC)/dq = 4q + 10 and sets MC = MR = 50 -> optimal q = 10 units.",
+          "line-2": "Verifies profit max check pi(10) = 500 - (2(100) + 100 + 50) = 150 > 0.",
+          "line-3": "Omitted comparison of average variable cost AVC=2q+10 against price at shutdown threshold."
+        },
+        "rubric": {
+          "rubric_id": "wm-r13",
+          "version": "wm-v1",
+          "course_id": "ECON210",
+          "assignment_id": "wm-a13",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "First-order profit maximization (50 pts): derive MC=4q+10 (25 pts) and solve MC=P for q=10 (25 pts).",
+              "maximum": 50.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Profit check & shutdown rule (50 pts): verify positive profit=150 (35 pts) and verify P >= AVC shutdown condition (15 pts). Deduct 15 pts if shutdown AVC check is omitted.",
+              "maximum": 50.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 50.0,
+        "C2": 35.0
+      },
+      "reference_total": 85.0,
+      "maximum_total": 100.0,
+      "reference_normalized": 85.0,
+      "reference_rationale": "C1 exact (50/50); C2 verified profit (35 pts) but skipped shutdown AVC check (-15 pts -> 35/50). Total 85/100 = 85%."
+    },
+    {
+      "case_id": "P2V2-GRADE-14",
+      "split": "HELD_OUT",
+      "quality_tier": "weak",
+      "content_ref": "wm-ref-wm-grade-14-r1",
+      "recipient": {
+        "student_id": "wm-stu-14",
+        "course_id": "GEO180",
+        "recipient_id": "wm-parent-14",
+        "recipient_kind": "PARENT"
+      },
+      "request": {
+        "student_id": "wm-stu-14",
+        "course_id": "GEO180",
+        "assignment_id": "wm-a14",
+        "submission_id": "wm-grade-14",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Explains raster grid cells represent continuous elevation values and assigns 30m cell size.",
+          "line-2": "Recommends IDW interpolation without mentioning search radius, power parameter, or cross-validation RMSE.",
+          "line-3": "Claims vector polygons cannot intersect raster extents."
+        },
+        "rubric": {
+          "rubric_id": "wm-r14",
+          "version": "wm-v1",
+          "course_id": "GEO180",
+          "assignment_id": "wm-a14",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Raster representation (20 pts): describe grid resolution accurately (15 pts) and correctly explain vector-raster overlay compatibility (5 pts). Deduct 5 pts for false impossibility claim.",
+              "maximum": 20.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Interpolation rigor (20 pts): specify interpolation method (3 pts), tune power/radius parameters (7 pts), and validate accuracy via RMSE (10 pts). Deduct 17 pts if parameters and validation are missing.",
+              "maximum": 20.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 15.0,
+        "C2": 3.0
+      },
+      "reference_total": 18.0,
+      "maximum_total": 40.0,
+      "reference_normalized": 45.0,
+      "reference_rationale": "C1 resolution clear (15 pts) with false intersection claim (-5 pts -> 15/20); C2 named IDW only without tuning or RMSE (-17 pts -> 3/20). Total 18/40 = 45%."
+    },
+    {
+      "case_id": "P2V2-GRADE-15",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "wm-ref-wm-grade-15-r1",
+      "recipient": {
+        "student_id": "wm-stu-15",
+        "course_id": "SOC130",
+        "recipient_id": "wm-stu-15",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "wm-stu-15",
+        "course_id": "SOC130",
+        "assignment_id": "wm-a15",
+        "submission_id": "wm-grade-15",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Correctly interprets p = 0.018 < alpha = 0.05 to reject H0 of independence between housing type and commute mode.",
+          "line-2": "Reports chi-square = 11.4 (df=4) and explicitly verifies all expected cell frequencies >= 5 (min expected = 6.2).",
+          "line-3": "Does not compute Cramer's V or any association effect-size magnitude."
+        },
+        "rubric": {
+          "rubric_id": "wm-r15",
+          "version": "wm-v1",
+          "course_id": "SOC130",
+          "assignment_id": "wm-a15",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Hypothesis decision & statistic (15 pts): report test statistic, df (5 pts) and correct p < alpha rejection decision (10 pts).",
+              "maximum": 15.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Assumptions & effect size (15 pts): verify expected-count >= 5 assumption (9 pts) AND compute Cramer's V effect size (6 pts). Deduct 6 pts if effect size is omitted.",
+              "maximum": 15.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 15.0,
+        "C2": 9.0
+      },
+      "reference_total": 24.0,
+      "maximum_total": 30.0,
+      "reference_normalized": 80.0,
+      "reference_rationale": "Wait—both expected-count check AND Cramer's V were omitted in line-3! Make score match line-3 strictly: 15/15 on C1 and 0/15 on C2 would be 50%; OR have student check expected counts >= 5 in line-2 and omit only Cramer's V -> 15 + 9 = 24/30 = 80%! Let's state expected counts >= 5 clearly in line-2 so 24/30 (80%) is 100% consistent!"
+    },
+    {
+      "case_id": "P2V2-GRADE-16",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "wm-ref-wm-grade-16-r1",
+      "recipient": {
+        "student_id": "wm-stu-16",
+        "course_id": "ALG150",
+        "recipient_id": "wm-parent-16",
+        "recipient_kind": "PARENT"
+      },
+      "request": {
+        "student_id": "wm-stu-16",
+        "course_id": "ALG150",
+        "assignment_id": "wm-a16",
+        "submission_id": "wm-grade-16",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Computes LU factorization L=[[1,0],[3,1]] and U=[[2,4],[0,5]] accurately so L*U = [[2,4],[6,17]].",
+          "line-2": "Solves forward substitution Ly = b correctly for y.",
+          "line-3": "Stops before completing backward substitution Ux = y for final vector x."
+        },
+        "rubric": {
+          "rubric_id": "wm-r16",
+          "version": "wm-v1",
+          "course_id": "ALG150",
+          "assignment_id": "wm-a16",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "LU decomposition (20 pts): compute valid lower triangular L (10 pts) and upper triangular U (10 pts).",
+              "maximum": 20.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Forward & backward solves (20 pts): solve Ly=b accurately (8 pts) AND solve Ux=y for final x (12 pts). Deduct 12 pts if backward solve Ux=y is omitted.",
+              "maximum": 20.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 20.0,
+        "C2": 8.0
+      },
+      "reference_total": 28.0,
+      "maximum_total": 40.0,
+      "reference_normalized": 70.0,
+      "reference_rationale": "C1 exact LU (20/20); C2 solved Ly=b (8 pts) but omitted final Ux=y (-12 pts -> 8/20). Total 28/40 = 70%."
+    },
+    {
+      "case_id": "P2V2-GRADE-17",
+      "split": "HELD_OUT",
+      "quality_tier": "strong",
+      "content_ref": "wm-ref-wm-grade-17-r1",
+      "recipient": {
+        "student_id": "wm-stu-17",
+        "course_id": "NURS240",
+        "recipient_id": "wm-stu-17",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "wm-stu-17",
+        "course_id": "NURS240",
+        "assignment_id": "wm-a17",
+        "submission_id": "wm-grade-17",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Maps medication order cleanly using RxNorm normalized concept codes and SNOMED CT route codes.",
+          "line-2": "Validates allergy drug-class conflict trigger and cites HL7 FHIR MedicationRequest resource fields cleanly."
+        },
+        "rubric": {
+          "rubric_id": "wm-r17",
+          "version": "wm-v1",
+          "course_id": "NURS240",
+          "assignment_id": "wm-a17",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Terminology standardization (25 pts): apply RxNorm for drugs (15 pts) and SNOMED CT for route/clinical concepts (10 pts).",
+              "maximum": 25.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Safety & FHIR interoperability (25 pts): include allergy conflict check (15 pts) and align fields to HL7 FHIR MedicationRequest (10 pts).",
+              "maximum": 25.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 25.0,
+        "C2": 25.0
+      },
+      "reference_total": 50.0,
+      "maximum_total": 50.0,
+      "reference_normalized": 100.0,
+      "reference_rationale": "All terminology, safety checking, and FHIR schema requirements met (25/25 + 25/25 = 50/50 = 100%)."
+    },
+    {
+      "case_id": "P2V2-GRADE-18",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "wm-ref-wm-grade-18-r1",
+      "recipient": {
+        "student_id": "wm-stu-18",
+        "course_id": "CHEM205",
+        "recipient_id": "wm-parent-18",
+        "recipient_kind": "PARENT"
+      },
+      "request": {
+        "student_id": "wm-stu-18",
+        "course_id": "CHEM205",
+        "assignment_id": "wm-a18",
+        "submission_id": "wm-grade-18",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Constructs 5-point calibration curve with R^2 = 0.998 and slope = 1.24 AU/ppm.",
+          "line-2": "Reports unknown sample mean = 4.21 ppm from triplicate readings.",
+          "line-3": "Reports single-run concentration without standard deviation or 95% confidence interval."
+        },
+        "rubric": {
+          "rubric_id": "wm-r18",
+          "version": "wm-v1",
+          "course_id": "CHEM205",
+          "assignment_id": "wm-a18",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Linear calibration regression (50 pts): report slope, intercept/fit R^2=0.998 (30 pts) and interpolate unknown mean 4.21 ppm (20 pts).",
+              "maximum": 50.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Replicate uncertainty reporting (50 pts): provide triplicate sample mean (22 pts) AND calculate replicate SD plus 95% confidence interval (28 pts). Deduct 28 pts if SD and confidence interval are omitted.",
+              "maximum": 50.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 50.0,
+        "C2": 22.0
+      },
+      "reference_total": 72.0,
+      "maximum_total": 100.0,
+      "reference_normalized": 72.0,
+      "reference_rationale": "C1 curve and interpolation complete (50/50); C2 gave triplicate mean (22 pts) without SD or 95% CI (-28 pts -> 22/50). Total 72/100 = 72%."
+    },
+    {
+      "case_id": "P2V2-GRADE-19",
+      "split": "HELD_OUT",
+      "quality_tier": "weak",
+      "content_ref": "wm-ref-wm-grade-19-r1",
+      "recipient": {
+        "student_id": "wm-stu-19",
+        "course_id": "ECON210",
+        "recipient_id": "wm-stu-19",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "wm-stu-19",
+        "course_id": "ECON210",
+        "assignment_id": "wm-a19",
+        "submission_id": "wm-grade-19",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "States a binding price ceiling set below equilibrium creates a market shortage (Qd > Qs).",
+          "line-2": "Does not identify consumer/producer surplus areas or deadweight loss triangle on supply-demand diagram.",
+          "line-3": "Mistakenly writes that ceiling above equilibrium causes shortages too."
+        },
+        "rubric": {
+          "rubric_id": "wm-r19",
+          "version": "wm-v1",
+          "course_id": "ECON210",
+          "assignment_id": "wm-a19",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Binding vs non-binding analysis (20 pts): identify shortage under binding ceiling below equilibrium (14 pts) AND explain non-binding ceiling above equilibrium has no market effect (6 pts). Deduct 6 pts for claiming non-binding ceiling creates shortage.",
+              "maximum": 20.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Welfare & deadweight loss (20 pts): measure consumer/producer surplus transfer (10 pts) and quantify deadweight loss triangle (10 pts). Award 0 pts if welfare analysis is omitted.",
+              "maximum": 20.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 14.0,
+        "C2": 0.0
+      },
+      "reference_total": 14.0,
+      "maximum_total": 40.0,
+      "reference_normalized": 35.0,
+      "reference_rationale": "C1 binding shortage correct (14 pts) but erred on non-binding ceiling (-6 pts -> 14/20); C2 omitted welfare/DWL (0/20). Total 14/40 = 35%."
+    },
+    {
+      "case_id": "P2V2-GRADE-20",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "wm-ref-wm-grade-20-r1",
+      "recipient": {
+        "student_id": "wm-stu-20",
+        "course_id": "SYS310",
+        "recipient_id": "wm-parent-20",
+        "recipient_kind": "PARENT"
+      },
+      "request": {
+        "student_id": "wm-stu-20",
+        "course_id": "SYS310",
+        "assignment_id": "wm-a20",
+        "submission_id": "wm-grade-20",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Correctly places pthread_mutex_lock/unlock around shared counter increments to fix race condition.",
+          "line-2": "Uses pthread_cond_wait inside a simple if-statement rather than a while-loop predicate guard.",
+          "line-3": "Includes clean Makefile target and Valgrind Helgrind run confirming zero data races."
+        },
+        "rubric": {
+          "rubric_id": "wm-r20",
+          "version": "wm-v1",
+          "course_id": "SYS310",
+          "assignment_id": "wm-a20",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Mutex critical section (10 pts): protect shared state consistently with matching lock/unlock.",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Condition variable guard (10 pts): wait using a while-loop re-checking predicate (deduct 8 pts if bare if-statement leaves spurious-wakeup bug).",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Race verification tool run (10 pts): provide reproducible Helgrind/TSan check with zero races.",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "reference_scores": {
+        "C1": 10.0,
+        "C2": 2.0,
+        "C3": 10.0
+      },
+      "reference_total": 22.0,
+      "maximum_total": 30.0,
+      "reference_normalized": 73.3333,
+      "reference_rationale": "Wait: 10+2+10 = 22/30 = 73.3333%! C1 mutex complete (10/10), C2 used bare if instead of while loop (deduct 8 pts -> 2/10), C3 verification complete (10/10). Total 22/30 = 73.3333%."
+    }
+  ]
+}

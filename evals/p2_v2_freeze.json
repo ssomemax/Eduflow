@@ -1,0 +1,11 @@
+{
+  "manifest": "eduflow-p2-heldout-v2",
+  "version": 2,
+  "encoding": "UTF-8; LF line endings",
+  "baseline_commit": "56e4589bf3339de395927e4bc5ff76cbc90f4de8",
+  "files": {
+    "data/synthetic/p2_v2/grading_cases.json": "98bd21cd1a080dc24309e553dd2c94b0dce6250e6cf233c621eea59559c2bb4e",
+    "data/synthetic/p2_v2/lesson_cases.json": "b39e452e9de938f03c4aeff19e6d23ef90cbaa238e672f8b82616079aecbaed6",
+    "data/synthetic/p2_v2/routing_cases.json": "19432ecde03338d1e9dff6e270655bf4ac3203ba2900147f1c26c704bf94fd66"
+  }
+}

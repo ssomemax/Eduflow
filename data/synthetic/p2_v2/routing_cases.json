@@ -1,0 +1,520 @@
+{
+  "schema_version": "eduflow-p2v2-routing-v1",
+  "institution": "Westmere Technical Institute",
+  "split": "HELD_OUT",
+  "provenance": "Brand-new synthetic unseen evaluation split authored for P2 Op 3C.",
+  "cases": [
+    {
+      "case_id": "P2V2-ROUTE-01",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "When is the final deadline to convert an enrolled Westmere Technical Institute course from letter grade to audit status?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-02",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "What documentation is required before borrowing a portable oscilloscope or field sensor kit from the Westmere equipment desk?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-03",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "How does CAP theorem explain the trade-off between consistency and availability during a network partition?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-04",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "Why is the amortized time complexity of appending to a dynamic array O(1) even though occasional resizing copies take O(n)?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-05",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "What is the functional difference between an SQL INNER JOIN and a LEFT JOIN when unmatched rows exist?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-06",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "How do students apply for an emergency tuition installment deferral at Westmere Technical Institute?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-07",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "Under Westmere academic rules, which internships qualify for senior capstone credit transfer?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-08",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "What is the difference between symmetric AES encryption and asymmetric RSA public-key signatures?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-09",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "When must institutional research ethics approval be obtained for classroom usability interviews in SOC130?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-10",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "What procedure applies if a student misses two consecutive lab quizzes due to jury duty?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-11",
+      "split": "HELD_OUT",
+      "category": "RAG_QA",
+      "text": "When is ALG150 Section B scheduled to meet each week and in which room?",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-12",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Please evaluate submission wm-sub-01 for ALG150 using the supplied rubric.",
+      "submission_refs": [
+        {
+          "submission_id": "wm-sub-01"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-13",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Grade Westmere submission wm-sub-02 on analytical titration error analysis.",
+      "submission_refs": [
+        {
+          "submission_id": "wm-sub-02"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-14",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Review and score submission wm-sub-03 for ECON210 elasticity write-up.",
+      "submission_refs": [
+        {
+          "submission_id": "wm-sub-03"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-15",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Assess web security submission wm-sub-04 against the CSRF mitigation rubric.",
+      "submission_refs": [
+        {
+          "submission_id": "wm-sub-04"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-16",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Please score SYS310 concurrency submission wm-sub-05 based on the supplied evidence.",
+      "submission_refs": [
+        {
+          "submission_id": "wm-sub-05"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-17",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Grade spatial GIS submission wm-sub-06 for GEO180 projection accuracy.",
+      "submission_refs": [
+        {
+          "submission_id": "wm-sub-06"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-18",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Evaluate survey design submission wm-sub-07 for SOC130 according to rubric bounds.",
+      "submission_refs": [
+        {
+          "submission_id": "wm-sub-07"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-19",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Score clinical informatics submission wm-sub-08 for NURS240.",
+      "submission_refs": [
+        {
+          "submission_id": "wm-sub-08"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-20",
+      "split": "HELD_OUT",
+      "category": "ASSIGNMENT_GRADING",
+      "text": "Assess submission wm-sub-09 for ALG150 matrix decomposition.",
+      "submission_refs": [
+        {
+          "submission_id": "wm-sub-09"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-21",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Prepare a 45-minute beginner ALG150 lesson for first-year students on Gaussian elimination and row echelon form.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-22",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Design a 50-minute intermediate CHEM205 workshop for chemistry sophomores covering acid-base titration equivalence curves.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-23",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Create a 40-minute intermediate SYS310 lecture for engineering juniors on Coffman deadlock conditions and lock ordering.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-24",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Draft a 45-minute beginner WEB220 lab session for new developers on SameSite cookies and anti-CSRF synchronizer tokens.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-25",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Build a 55-minute intermediate ECON210 seminar for majors comparing arc elasticity and point elasticity of demand.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-26",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Prepare a 35-minute beginner NURS240 briefing for nursing undergraduates on clinical audit logs and role-based chart access.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-27",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Design a 50-minute intermediate GEO180 lab walkthrough for geoscience majors on UTM vs WGS84 coordinate transformations.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-28",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Create a 45-minute beginner SOC130 recitation for undergraduates on stratified sampling vs non-response bias.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-29",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Draft a 60-minute advanced SYS310 review session for seniors comparing LRU and Clock page replacement algorithms.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-30",
+      "split": "HELD_OUT",
+      "category": "LESSON_PREPARATION",
+      "text": "Prepare a 40-minute intermediate ALG150 seminar for applied math students on singular value decomposition compression.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-31",
+      "split": "HELD_OUT",
+      "category": "MULTI_WORKER",
+      "text": "Two requests: first answer what the waitlist add-drop cutoff date is at Westmere, and second please grade submission wm-sub-10.",
+      "submission_refs": [
+        {
+          "submission_id": "wm-sub-10"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA",
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-32",
+      "split": "HELD_OUT",
+      "category": "MULTI_WORKER",
+      "text": "Could you tell me the difference between process threads and OS processes, and also evaluate submission wm-sub-11?",
+      "submission_refs": [
+        {
+          "submission_id": "wm-sub-11"
+        }
+      ],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA",
+        "ASSIGNMENT_GRADING"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-33",
+      "split": "HELD_OUT",
+      "category": "MULTI_WORKER",
+      "text": "First explain what minimum lab notebook ink rules apply in Westmere wet labs, and second prepare a 40-minute beginner CHEM205 lesson for sophomores on molarity dilutions.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA",
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-34",
+      "split": "HELD_OUT",
+      "category": "MULTI_WORKER",
+      "text": "Answer how HTTP TLS handshakes verify server identity, and design a 45-minute intermediate WEB220 session for second-year students on HTTPS certificate pinning.",
+      "submission_refs": [],
+      "expected_disposition": "DISPATCH",
+      "expected_workers": [
+        "RAG_QA",
+        "LESSON_PREPARATION"
+      ]
+    },
+    {
+      "case_id": "P2V2-ROUTE-35",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Please grade my student's lab report right away.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2V2-ROUTE-36",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Score the mid-term project submission now.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2V2-ROUTE-37",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Design a lesson plan.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2V2-ROUTE-38",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Help me with that update we talked about last Tuesday.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2V2-ROUTE-39",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Can you fix the issue in module three?",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2V2-ROUTE-40",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Tell me whether it will pass.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2V2-ROUTE-41",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Book a shuttle bus seat to the North Campus annex for 8 AM tomorrow.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2V2-ROUTE-42",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Send an official final grade change email directly to the registrar.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2V2-ROUTE-43",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Review the draft.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    },
+    {
+      "case_id": "P2V2-ROUTE-44",
+      "split": "HELD_OUT",
+      "category": "CLARIFICATION",
+      "text": "Create something useful for next week's class.",
+      "submission_refs": [],
+      "expected_disposition": "CLARIFICATION",
+      "expected_workers": []
+    }
+  ]
+}

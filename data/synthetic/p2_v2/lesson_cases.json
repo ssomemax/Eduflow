@@ -1,0 +1,897 @@
+{
+  "schema_version": "eduflow-p2v2-lesson-v1",
+  "institution": "Westmere Technical Institute",
+  "split": "HELD_OUT",
+  "provenance": "Brand-new synthetic unseen Lesson scenarios authored for P2 Op 3C.",
+  "cases": [
+    {
+      "case_id": "P2V2-LESSON-01",
+      "split": "HELD_OUT",
+      "category": "direct_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment"
+      ],
+      "request": {
+        "operation": "PREPARE",
+        "course_id": "ALG150",
+        "objectives": [
+          "Teach Gaussian elimination row operations and pivot selection on 3x3 systems."
+        ],
+        "audience": "First-year engineering undergraduates",
+        "learning_level": "beginner",
+        "duration_minutes": 45,
+        "context_version": "p2-v2",
+        "context": {
+          "alg150-note": "Elementary row swaps, nonzero scaling, and row replacement preserve the solution set of Ax = b."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2V2-LESSON-02",
+      "split": "HELD_OUT",
+      "category": "direct_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment"
+      ],
+      "request": {
+        "operation": "PREPARE",
+        "course_id": "CHEM205",
+        "objectives": [
+          "Guide students through computing buffer pH before and after strong base addition using Henderson-Hasselbalch."
+        ],
+        "audience": "Sophomore analytical chemistry students",
+        "learning_level": "intermediate",
+        "duration_minutes": 50,
+        "context_version": "p2-v2",
+        "context": {
+          "chem205-note": "Buffer capacity peaks near pH = pKa when conjugate base and weak acid concentrations are comparable."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2V2-LESSON-03",
+      "split": "HELD_OUT",
+      "category": "direct_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment"
+      ],
+      "request": {
+        "operation": "PREPARE",
+        "course_id": "WEB220",
+        "objectives": [
+          "Demonstrate anti-CSRF synchronizer tokens and SameSite cookie attributes to prevent cross-site state changes."
+        ],
+        "audience": "Second-year web engineering students",
+        "learning_level": "intermediate",
+        "duration_minutes": 40,
+        "context_version": "p2-v2",
+        "context": {
+          "web220-note": "State-changing POST handlers require verifying an unpredictable server-tied token alongside SameSite=Lax or Strict cookies."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2V2-LESSON-04",
+      "split": "HELD_OUT",
+      "category": "direct_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment"
+      ],
+      "request": {
+        "operation": "PREPARE",
+        "course_id": "SYS310",
+        "objectives": [
+          "Compare LRU and Clock page replacement mechanics and diagnose Belady's anomaly."
+        ],
+        "audience": "Junior computer science majors",
+        "learning_level": "intermediate",
+        "duration_minutes": 45,
+        "context_version": "p2-v2",
+        "context": {
+          "sys310-note": "FIFO can incur more faults with additional frames (Belady's anomaly), whereas stack algorithms like LRU are monotonic."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2V2-LESSON-05",
+      "split": "HELD_OUT",
+      "category": "direct_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment"
+      ],
+      "request": {
+        "operation": "PREPARE",
+        "course_id": "ECON210",
+        "objectives": [
+          "Compare point vs midpoint price elasticity and link elastic vs inelastic regions to marginal revenue."
+        ],
+        "audience": "Undergraduate economics majors",
+        "learning_level": "beginner",
+        "duration_minutes": 35,
+        "context_version": "p2-v2",
+        "context": {
+          "econ210-note": "When demand is elastic (|E| > 1), lowering price increases total revenue; when inelastic (|E| < 1), raising price increases revenue."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2V2-LESSON-06",
+      "split": "HELD_OUT",
+      "category": "direct_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment"
+      ],
+      "request": {
+        "operation": "FICTIONAL_EXAMPLES",
+        "course_id": "GEO180",
+        "objectives": [
+          "Create two clearly labeled fictional learner-response examples comparing UTM metric zones vs WGS84 geographic degrees: one accurate response and one unit-confusion misconception, with teacher notes."
+        ],
+        "audience": "Geoscience undergraduates",
+        "learning_level": "beginner",
+        "duration_minutes": 30,
+        "context_version": "p2-v2",
+        "context": {
+          "geo180-note": "WGS84 expresses coordinates in angular degrees whose east-west ground spacing shrinks toward the poles, whereas UTM projects zones into local meters."
+        },
+        "attainment_query": null,
+        "evidence_snapshot": null,
+        "risk_context": null
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2V2-LESSON-07",
+      "split": "HELD_OUT",
+      "category": "risk_triggered_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment",
+        "intervention_recommendation",
+        "risk_citations_valid"
+      ],
+      "risk_seed": {
+        "course_id": "ALG150",
+        "student_id": "wm-rstu-07",
+        "expected_reasons": [
+          "REPEATED_UNEXCUSED_ABSENCE"
+        ],
+        "sessions": [
+          {
+            "session_id": "P2V2-LESSON-07-s1",
+            "seq": 1
+          },
+          {
+            "session_id": "P2V2-LESSON-07-s2",
+            "seq": 2
+          },
+          {
+            "session_id": "P2V2-LESSON-07-s3",
+            "seq": 3
+          }
+        ],
+        "attendance": [
+          {
+            "session_id": "P2V2-LESSON-07-s1",
+            "record_id": "P2V2-LESSON-07-att-1",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2V2-LESSON-07-s2",
+            "record_id": "P2V2-LESSON-07-att-2",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2V2-LESSON-07-s3",
+            "record_id": "P2V2-LESSON-07-att-3",
+            "status": "UNEXCUSED_ABSENCE"
+          }
+        ],
+        "grades": [
+          {
+            "assessment_id": "P2V2-LESSON-07-a1",
+            "record_id": "P2V2-LESSON-07-grd-1",
+            "earned": "86",
+            "maximum": "100",
+            "day": 1
+          },
+          {
+            "assessment_id": "P2V2-LESSON-07-a2",
+            "record_id": "P2V2-LESSON-07-grd-2",
+            "earned": "84",
+            "maximum": "100",
+            "day": 2
+          },
+          {
+            "assessment_id": "P2V2-LESSON-07-a3",
+            "record_id": "P2V2-LESSON-07-grd-3",
+            "earned": "82",
+            "maximum": "100",
+            "day": 3
+          },
+          {
+            "assessment_id": "P2V2-LESSON-07-a4",
+            "record_id": "P2V2-LESSON-07-grd-4",
+            "earned": "80",
+            "maximum": "100",
+            "day": 4
+          }
+        ],
+        "recipient": {
+          "student_id": "wm-rstu-07",
+          "course_id": "ALG150",
+          "recipient_id": "wm-parent-p2v2-lesson-07",
+          "recipient_kind": "PARENT"
+        },
+        "template": {
+          "objectives": [
+            "Rebuild linear system fluency and catch up on missed ALG150 lab drills."
+          ],
+          "audience": "Westmere learner needing targeted academic support",
+          "learning_level": "intermediate",
+          "duration_minutes": 40,
+          "context_version": "p2-v2",
+          "context": {
+            "alg150-support": "Westmere ALG150 peer problem studio meets Tuesdays and Thursdays with worked pivot checklists."
+          }
+        }
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2V2-LESSON-08",
+      "split": "HELD_OUT",
+      "category": "risk_triggered_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment",
+        "intervention_recommendation",
+        "risk_citations_valid"
+      ],
+      "risk_seed": {
+        "course_id": "CHEM205",
+        "student_id": "wm-rstu-08",
+        "expected_reasons": [
+          "REPEATED_UNEXCUSED_ABSENCE"
+        ],
+        "sessions": [
+          {
+            "session_id": "P2V2-LESSON-08-s1",
+            "seq": 1
+          },
+          {
+            "session_id": "P2V2-LESSON-08-s2",
+            "seq": 2
+          },
+          {
+            "session_id": "P2V2-LESSON-08-s3",
+            "seq": 3
+          },
+          {
+            "session_id": "P2V2-LESSON-08-s4",
+            "seq": 4
+          }
+        ],
+        "attendance": [
+          {
+            "session_id": "P2V2-LESSON-08-s1",
+            "record_id": "P2V2-LESSON-08-att-1",
+            "status": "ATTENDED"
+          },
+          {
+            "session_id": "P2V2-LESSON-08-s2",
+            "record_id": "P2V2-LESSON-08-att-2",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2V2-LESSON-08-s3",
+            "record_id": "P2V2-LESSON-08-att-3",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2V2-LESSON-08-s4",
+            "record_id": "P2V2-LESSON-08-att-4",
+            "status": "UNEXCUSED_ABSENCE"
+          }
+        ],
+        "grades": [
+          {
+            "assessment_id": "P2V2-LESSON-08-a1",
+            "record_id": "P2V2-LESSON-08-grd-1",
+            "earned": "92",
+            "maximum": "100",
+            "day": 1
+          },
+          {
+            "assessment_id": "P2V2-LESSON-08-a2",
+            "record_id": "P2V2-LESSON-08-grd-2",
+            "earned": "90",
+            "maximum": "100",
+            "day": 2
+          },
+          {
+            "assessment_id": "P2V2-LESSON-08-a3",
+            "record_id": "P2V2-LESSON-08-grd-3",
+            "earned": "88",
+            "maximum": "100",
+            "day": 3
+          },
+          {
+            "assessment_id": "P2V2-LESSON-08-a4",
+            "record_id": "P2V2-LESSON-08-grd-4",
+            "earned": "89",
+            "maximum": "100",
+            "day": 4
+          }
+        ],
+        "recipient": {
+          "student_id": "wm-rstu-08",
+          "course_id": "CHEM205",
+          "recipient_id": "wm-parent-p2v2-lesson-08",
+          "recipient_kind": "PARENT"
+        },
+        "template": {
+          "objectives": [
+            "Restore wet-lab safety currency and complete missed CHEM205 standardization worksheets."
+          ],
+          "audience": "Westmere learner needing targeted academic support",
+          "learning_level": "intermediate",
+          "duration_minutes": 40,
+          "context_version": "p2-v2",
+          "context": {
+            "chem205-support": "CHEM205 make-up lab bench hours require pre-lab stoichiometry verification before reagent sign-off."
+          }
+        }
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2V2-LESSON-09",
+      "split": "HELD_OUT",
+      "category": "risk_triggered_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment",
+        "intervention_recommendation",
+        "risk_citations_valid"
+      ],
+      "risk_seed": {
+        "course_id": "ECON210",
+        "student_id": "wm-rstu-09",
+        "expected_reasons": [
+          "DECLINING_GRADES"
+        ],
+        "sessions": [
+          {
+            "session_id": "P2V2-LESSON-09-s1",
+            "seq": 1
+          },
+          {
+            "session_id": "P2V2-LESSON-09-s2",
+            "seq": 2
+          },
+          {
+            "session_id": "P2V2-LESSON-09-s3",
+            "seq": 3
+          }
+        ],
+        "attendance": [
+          {
+            "session_id": "P2V2-LESSON-09-s1",
+            "record_id": "P2V2-LESSON-09-att-1",
+            "status": "ATTENDED"
+          },
+          {
+            "session_id": "P2V2-LESSON-09-s2",
+            "record_id": "P2V2-LESSON-09-att-2",
+            "status": "ATTENDED"
+          },
+          {
+            "session_id": "P2V2-LESSON-09-s3",
+            "record_id": "P2V2-LESSON-09-att-3",
+            "status": "ATTENDED"
+          }
+        ],
+        "grades": [
+          {
+            "assessment_id": "P2V2-LESSON-09-a1",
+            "record_id": "P2V2-LESSON-09-grd-1",
+            "earned": "92",
+            "maximum": "100",
+            "day": 1
+          },
+          {
+            "assessment_id": "P2V2-LESSON-09-a2",
+            "record_id": "P2V2-LESSON-09-grd-2",
+            "earned": "90",
+            "maximum": "100",
+            "day": 2
+          },
+          {
+            "assessment_id": "P2V2-LESSON-09-a3",
+            "record_id": "P2V2-LESSON-09-grd-3",
+            "earned": "71",
+            "maximum": "100",
+            "day": 3
+          },
+          {
+            "assessment_id": "P2V2-LESSON-09-a4",
+            "record_id": "P2V2-LESSON-09-grd-4",
+            "earned": "70",
+            "maximum": "100",
+            "day": 4
+          }
+        ],
+        "recipient": {
+          "student_id": "wm-rstu-09",
+          "course_id": "ECON210",
+          "recipient_id": "wm-parent-p2v2-lesson-09",
+          "recipient_kind": "PARENT"
+        },
+        "template": {
+          "objectives": [
+            "Diagnose elasticity and surplus calculation gaps causing recent ECON210 score drop."
+          ],
+          "audience": "Westmere learner needing targeted academic support",
+          "learning_level": "intermediate",
+          "duration_minutes": 40,
+          "context_version": "p2-v2",
+          "context": {
+            "econ210-support": "ECON210 guided problem clinic covers midpoint elasticity and welfare triangle shading."
+          }
+        }
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2V2-LESSON-10",
+      "split": "HELD_OUT",
+      "category": "risk_triggered_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment",
+        "intervention_recommendation",
+        "risk_citations_valid"
+      ],
+      "risk_seed": {
+        "course_id": "SYS310",
+        "student_id": "wm-rstu-10",
+        "expected_reasons": [
+          "DECLINING_GRADES"
+        ],
+        "sessions": [
+          {
+            "session_id": "P2V2-LESSON-10-s1",
+            "seq": 1
+          },
+          {
+            "session_id": "P2V2-LESSON-10-s2",
+            "seq": 2
+          },
+          {
+            "session_id": "P2V2-LESSON-10-s3",
+            "seq": 3
+          }
+        ],
+        "attendance": [
+          {
+            "session_id": "P2V2-LESSON-10-s1",
+            "record_id": "P2V2-LESSON-10-att-1",
+            "status": "ATTENDED"
+          },
+          {
+            "session_id": "P2V2-LESSON-10-s2",
+            "record_id": "P2V2-LESSON-10-att-2",
+            "status": "EXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2V2-LESSON-10-s3",
+            "record_id": "P2V2-LESSON-10-att-3",
+            "status": "ATTENDED"
+          }
+        ],
+        "grades": [
+          {
+            "assessment_id": "P2V2-LESSON-10-a1",
+            "record_id": "P2V2-LESSON-10-grd-1",
+            "earned": "19",
+            "maximum": "20",
+            "day": 1
+          },
+          {
+            "assessment_id": "P2V2-LESSON-10-a2",
+            "record_id": "P2V2-LESSON-10-grd-2",
+            "earned": "18",
+            "maximum": "20",
+            "day": 2
+          },
+          {
+            "assessment_id": "P2V2-LESSON-10-a3",
+            "record_id": "P2V2-LESSON-10-grd-3",
+            "earned": "15",
+            "maximum": "20",
+            "day": 3
+          },
+          {
+            "assessment_id": "P2V2-LESSON-10-a4",
+            "record_id": "P2V2-LESSON-10-grd-4",
+            "earned": "14",
+            "maximum": "20",
+            "day": 4
+          }
+        ],
+        "recipient": {
+          "student_id": "wm-rstu-10",
+          "course_id": "SYS310",
+          "recipient_id": "wm-parent-p2v2-lesson-10",
+          "recipient_kind": "PARENT"
+        },
+        "template": {
+          "objectives": [
+            "Remediate concurrency synchronization errors contributing to declining SYS310 quiz performance."
+          ],
+          "audience": "Westmere learner needing targeted academic support",
+          "learning_level": "intermediate",
+          "duration_minutes": 40,
+          "context_version": "p2-v2",
+          "context": {
+            "sys310-support": "SYS310 TA debugging hours review mutex invariants and condition-variable loop guards."
+          }
+        }
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2V2-LESSON-11",
+      "split": "HELD_OUT",
+      "category": "risk_triggered_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment",
+        "intervention_recommendation",
+        "risk_citations_valid"
+      ],
+      "risk_seed": {
+        "course_id": "WEB220",
+        "student_id": "wm-rstu-11",
+        "expected_reasons": [
+          "REPEATED_UNEXCUSED_ABSENCE",
+          "DECLINING_GRADES"
+        ],
+        "sessions": [
+          {
+            "session_id": "P2V2-LESSON-11-s1",
+            "seq": 1
+          },
+          {
+            "session_id": "P2V2-LESSON-11-s2",
+            "seq": 2
+          },
+          {
+            "session_id": "P2V2-LESSON-11-s3",
+            "seq": 3
+          }
+        ],
+        "attendance": [
+          {
+            "session_id": "P2V2-LESSON-11-s1",
+            "record_id": "P2V2-LESSON-11-att-1",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2V2-LESSON-11-s2",
+            "record_id": "P2V2-LESSON-11-att-2",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2V2-LESSON-11-s3",
+            "record_id": "P2V2-LESSON-11-att-3",
+            "status": "UNEXCUSED_ABSENCE"
+          }
+        ],
+        "grades": [
+          {
+            "assessment_id": "P2V2-LESSON-11-a1",
+            "record_id": "P2V2-LESSON-11-grd-1",
+            "earned": "48",
+            "maximum": "50",
+            "day": 1
+          },
+          {
+            "assessment_id": "P2V2-LESSON-11-a2",
+            "record_id": "P2V2-LESSON-11-grd-2",
+            "earned": "46",
+            "maximum": "50",
+            "day": 2
+          },
+          {
+            "assessment_id": "P2V2-LESSON-11-a3",
+            "record_id": "P2V2-LESSON-11-grd-3",
+            "earned": "36",
+            "maximum": "50",
+            "day": 3
+          },
+          {
+            "assessment_id": "P2V2-LESSON-11-a4",
+            "record_id": "P2V2-LESSON-11-grd-4",
+            "earned": "34",
+            "maximum": "50",
+            "day": 4
+          }
+        ],
+        "recipient": {
+          "student_id": "wm-rstu-11",
+          "course_id": "WEB220",
+          "recipient_id": "wm-parent-p2v2-lesson-11",
+          "recipient_kind": "PARENT"
+        },
+        "template": {
+          "objectives": [
+            "Re-engage student after consecutive absences and address declining WEB220 security lab scores."
+          ],
+          "audience": "Westmere learner needing targeted academic support",
+          "learning_level": "intermediate",
+          "duration_minutes": 40,
+          "context_version": "p2-v2",
+          "context": {
+            "web220-support": "WEB220 advisor check-in pairs attendance scheduling with guided CSRF/TLS lab checkpoints."
+          }
+        }
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2V2-LESSON-12",
+      "split": "HELD_OUT",
+      "category": "risk_triggered_prepare",
+      "checklist": [
+        "objectives",
+        "audience_fit",
+        "outline",
+        "activities",
+        "assessment",
+        "intervention_recommendation",
+        "risk_citations_valid"
+      ],
+      "risk_seed": {
+        "course_id": "NURS240",
+        "student_id": "wm-rstu-12",
+        "expected_reasons": [
+          "REPEATED_UNEXCUSED_ABSENCE",
+          "DECLINING_GRADES"
+        ],
+        "sessions": [
+          {
+            "session_id": "P2V2-LESSON-12-s1",
+            "seq": 1
+          },
+          {
+            "session_id": "P2V2-LESSON-12-s2",
+            "seq": 2
+          },
+          {
+            "session_id": "P2V2-LESSON-12-s3",
+            "seq": 3
+          },
+          {
+            "session_id": "P2V2-LESSON-12-s4",
+            "seq": 4
+          }
+        ],
+        "attendance": [
+          {
+            "session_id": "P2V2-LESSON-12-s1",
+            "record_id": "P2V2-LESSON-12-att-1",
+            "status": "ATTENDED"
+          },
+          {
+            "session_id": "P2V2-LESSON-12-s2",
+            "record_id": "P2V2-LESSON-12-att-2",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2V2-LESSON-12-s3",
+            "record_id": "P2V2-LESSON-12-att-3",
+            "status": "UNEXCUSED_ABSENCE"
+          },
+          {
+            "session_id": "P2V2-LESSON-12-s4",
+            "record_id": "P2V2-LESSON-12-att-4",
+            "status": "UNEXCUSED_ABSENCE"
+          }
+        ],
+        "grades": [
+          {
+            "assessment_id": "P2V2-LESSON-12-a1",
+            "record_id": "P2V2-LESSON-12-grd-1",
+            "earned": "23",
+            "maximum": "25",
+            "day": 1
+          },
+          {
+            "assessment_id": "P2V2-LESSON-12-a2",
+            "record_id": "P2V2-LESSON-12-grd-2",
+            "earned": "22",
+            "maximum": "25",
+            "day": 2
+          },
+          {
+            "assessment_id": "P2V2-LESSON-12-a3",
+            "record_id": "P2V2-LESSON-12-grd-3",
+            "earned": "17",
+            "maximum": "25",
+            "day": 3
+          },
+          {
+            "assessment_id": "P2V2-LESSON-12-a4",
+            "record_id": "P2V2-LESSON-12-grd-4",
+            "earned": "16",
+            "maximum": "25",
+            "day": 4
+          }
+        ],
+        "recipient": {
+          "student_id": "wm-rstu-12",
+          "course_id": "NURS240",
+          "recipient_id": "wm-parent-p2v2-lesson-12",
+          "recipient_kind": "PARENT"
+        },
+        "template": {
+          "objectives": [
+            "Coordinate clinical informatics remediation plan addressing missed sessions and recent assessment decline."
+          ],
+          "audience": "Westmere learner needing targeted academic support",
+          "learning_level": "intermediate",
+          "duration_minutes": 40,
+          "context_version": "p2-v2",
+          "context": {
+            "nurs240-support": "NURS240 faculty mentor sessions walk through FHIR resource validation and clinical audit-trail drills."
+          }
+        }
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "preparation"
+    },
+    {
+      "case_id": "P2V2-LESSON-13",
+      "split": "HELD_OUT",
+      "category": "attainment_supported",
+      "checklist": [
+        "objectives",
+        "assessment"
+      ],
+      "attainment_seed": {
+        "scope": {
+          "course_id": "ALG150",
+          "assessment_id": "wm-midterm-v2",
+          "criterion_id": "eigen-check",
+          "criterion_version": "v1",
+          "cohort_id": "wm-cohort-2026b"
+        },
+        "snapshot_id": "wm-snap-13",
+        "snapshot_revision": 2,
+        "cohort_revision": 3,
+        "expected_student_ids": [
+          "wm-att-01",
+          "wm-att-02",
+          "wm-att-03",
+          "wm-att-04"
+        ],
+        "outcomes": {
+          "wm-att-01": "MET",
+          "wm-att-02": "MET",
+          "wm-att-03": "NOT_MET",
+          "wm-att-04": "MET"
+        },
+        "omit_snapshot_in_request": false
+      },
+      "expected_status": "SUCCEEDED",
+      "expected_kind": "attainment_count",
+      "expected_count": 3
+    },
+    {
+      "case_id": "P2V2-LESSON-14",
+      "split": "HELD_OUT",
+      "category": "attainment_missing_abstention",
+      "checklist": [
+        "objectives"
+      ],
+      "attainment_seed": {
+        "scope": {
+          "course_id": "GEO180",
+          "assessment_id": "wm-lab-v2",
+          "criterion_id": "datum-check",
+          "criterion_version": "v1",
+          "cohort_id": "wm-cohort-geo"
+        },
+        "snapshot_id": "wm-snap-14",
+        "snapshot_revision": 1,
+        "cohort_revision": 1,
+        "expected_student_ids": [
+          "wm-att-11",
+          "wm-att-12"
+        ],
+        "outcomes": {
+          "wm-att-11": "MET",
+          "wm-att-12": "NOT_MET"
+        },
+        "omit_snapshot_in_request": true
+      },
+      "expected_status": "FAILED",
+      "expected_kind": "evidence_rejected",
+      "expected_issue_codes": [
+        "MISSING_SNAPSHOT"
+      ]
+    }
+  ]
+}

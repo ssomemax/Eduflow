@@ -15,6 +15,16 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_P2_FREEZE = ROOT / "evals" / "p2_freeze.json"
+DEFAULT_P2_V2_FREEZE = ROOT / "evals" / "p2_v2_freeze.json"
+
+
+def resolve_p2_suite(suite: str, filename: str) -> tuple[str, Path]:
+    """Return (case_rel_path, freeze_manifest_path) for 'p2_v1' or 'p2_v2'."""
+    if suite == "p2_v1":
+        return f"data/synthetic/p2/{filename}", DEFAULT_P2_FREEZE
+    if suite == "p2_v2":
+        return f"data/synthetic/p2_v2/{filename}", DEFAULT_P2_V2_FREEZE
+    raise ValueError(f"Unsupported P2 suite: {suite}")
 
 
 def sha256_lf(path: Path) -> str:
