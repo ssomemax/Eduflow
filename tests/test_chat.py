@@ -688,6 +688,54 @@ async def test_chat_rejects_tool_proposals_without_assistant_role(
     assert records[0]["output_tokens"] == 3
 
 
+@pytest.mark.parametrize(
+    ("tool_name", "arguments", "message", "malformed"),
+    [
+        ("get_course_schedule", {"course_code": "SCI101"}, "When does SCI101 meet?", {
+            "status": "found",
+            "schedule": {"course_code": "SCI101", "course_name": "Synthetic", "day": "Monday",
+                         "time": "10:00", "location": "Room B", "unexpected": PRIVATE_DETAIL},
+        }),
+        ("search_course_notes", {"keyword": "gravity"}, "Explain gravity", {
+            "status": "found",
+            "matches": [{"note_id": "note", "title": "Synthetic", "excerpt": 3}],
+        }),
+    ],
+    ids=["unexpected-schedule-field", "non-string-note-excerpt"],
+)
+async def test_chat_rejects_malformed_tool_results_before_forwarding(
+    client, upstream, monkeypatch, tool_name, arguments, message, malformed
+):
+    from eduflow.workers import qa
+
+    schema, _, description = qa.COURSE_TOOLS[tool_name]
+    lookup = Mock(return_value=malformed)
+    monkeypatch.setitem(qa.COURSE_TOOLS, tool_name, (schema, lookup, description))
+    upstream.side_effect = [
+        httpx.Response(200, json={"message": {"role": "assistant", "tool_calls": [
+            {"function": {"name": tool_name, "arguments": arguments}}
+        ]}}),
+        model_reply(),
+    ]
+    response = await client.post("/chat", json={"message": message})
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Course tool failed"}
+    assert PRIVATE_DETAIL not in response.text
+    lookup.assert_called_once_with(**arguments)
+    upstream.assert_called_once()
+
+
+async def test_chat_blocks_a_premature_schedule_answer(client, upstream):
+    response = await client.post("/chat", json={"message": "When does SCI101 meet?"})
+
+    assert response.status_code == 200
+    assert response.json()["result"] == {
+        "answer": "Not Found", "key_points": ["Not Found"], "needs_teacher_review": True,
+    }
+    upstream.assert_called_once()
+
+
 @pytest.fixture
 def retrieved_policy(client, monkeypatch):
     from eduflow.retrieval.index import RetrievalHit

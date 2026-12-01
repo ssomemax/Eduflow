@@ -2,7 +2,7 @@
 import asyncio
 from collections import deque
 from collections.abc import Awaitable, Callable, Sequence
-from contextlib import asynccontextmanager, closing
+from contextlib import asynccontextmanager, closing, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 import json
@@ -33,6 +33,7 @@ from eduflow.workers.specialist_schemas import (
 
 from .budget import MODEL_CALL_TIMEOUT_SECONDS, WORKER_DEADLINE_MONOTONIC
 from .completion import CompletionService
+from .lifecycle import finish_on_cancel
 from .scheduler_errors import SchedulerError
 from .scheduler_schemas import (
     TERMINAL_TASK_STATUSES,
@@ -565,6 +566,24 @@ class AsyncOrchestrator:
             task = asyncio.create_task(self._execute_entry(entry))
             self._active_tasks[entry.spec.task_id] = task
 
+    async def _settle_admission[T, R](
+        self, write: Callable[[], T], publish: Callable[[T], R], *, reserved: int,
+    ) -> R:
+        async def commit_and_publish() -> R:
+            try:
+                result = await asyncio.to_thread(write)
+            except SchedulerError as error:
+                if error.outcome_unknown:
+                    self._state = "CLOSED"
+                raise
+            finally:
+                self._pending_reservations -= reserved
+            return publish(result)
+
+        # The admission lock stays held until both the durable write and its publication settle.
+        self._pending_reservations += reserved
+        return await finish_on_cancel(commit_and_publish())
+
     async def submit(
         self,
         spec: TaskSpec | dict,
@@ -602,27 +621,17 @@ class AsyncOrchestrator:
             if self._pending_reservations + len(self._queue) >= self.config.max_queued:
                 raise SchedulerError("QUEUE_FULL")
 
-            self._pending_reservations += 1
-            try:
-                outcome, admission = await asyncio.to_thread(self._admit_standard_sync, validated)
-            except SchedulerError as error:
-                self._pending_reservations -= 1
-                if error.outcome_unknown:
-                    self._state = "CLOSED"
-                raise
-            except Exception:
-                self._pending_reservations -= 1
-                raise
+            def publish(result: tuple[str, TaskAdmission]) -> TaskAdmission:
+                outcome, admission = result
+                if outcome == "ADMITTED":
+                    self._enqueue_and_pump(
+                        validated,
+                        completion_context=completion_context,
+                        post_complete=post_complete,
+                    )
+                return admission
 
-            self._pending_reservations -= 1
-            if outcome == "ADMITTED":
-                # Publish into the reserved queue position synchronously without yielding.
-                self._enqueue_and_pump(
-                    validated,
-                    completion_context=completion_context,
-                    post_complete=post_complete,
-                )
-            return admission
+            return await self._settle_admission(lambda: self._admit_standard_sync(validated), publish, reserved=1)
 
     async def admit_custom(
         self,
@@ -635,9 +644,6 @@ class AsyncOrchestrator:
         async with self._admission_lock:
             is_open = self._state == "OPEN"
             has_capacity = is_open and (self._pending_reservations + len(self._queue) < self.config.max_queued)
-            if has_capacity:
-                self._pending_reservations += 1
-
             def run_tx():
                 commit_attempted = False
                 try:
@@ -673,30 +679,18 @@ class AsyncOrchestrator:
                         raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=False) from None
                     raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=True) from None
 
-            try:
-                payload, spec, completion_context, post_complete = await asyncio.to_thread(run_tx)
-            except SchedulerError as error:
-                if has_capacity:
-                    self._pending_reservations -= 1
-                if error.outcome_unknown:
-                    self._state = "CLOSED"
-                raise
-            except Exception:
-                if has_capacity:
-                    self._pending_reservations -= 1
-                raise
+            def publish(result):
+                payload, spec, completion_context, post_complete = result
+                future = None
+                if spec is not None:
+                    future = self._enqueue_and_pump(
+                        spec,
+                        completion_context=completion_context,
+                        post_complete=post_complete,
+                    )
+                return payload, future
 
-            if has_capacity:
-                self._pending_reservations -= 1
-
-            future = None
-            if spec is not None:
-                future = self._enqueue_and_pump(
-                    spec,
-                    completion_context=completion_context,
-                    post_complete=post_complete,
-                )
-            return payload, future
+            return await self._settle_admission(run_tx, publish, reserved=int(has_capacity))
 
     async def admit_batch(
         self,
@@ -729,8 +723,6 @@ class AsyncOrchestrator:
                 else 0
             )
             reserved = min(available_capacity, max_new_tasks)
-            if reserved:
-                self._pending_reservations += reserved
 
             def run_tx():
                 commit_attempted = False
@@ -796,32 +788,19 @@ class AsyncOrchestrator:
                         raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=False) from None
                     raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=True) from None
 
-            try:
-                payload, items = await asyncio.to_thread(run_tx)
-            except SchedulerError as error:
-                if reserved:
-                    self._pending_reservations -= reserved
-                if error.outcome_unknown:
-                    self._state = "CLOSED"
-                raise
-            except Exception:
-                if reserved:
-                    self._pending_reservations -= reserved
-                raise
-
-            if reserved:
-                self._pending_reservations -= reserved
-
-            futures: list[asyncio.Future[ScheduledTaskRecord]] = []
-            for spec, completion_context, post_complete in items:
-                futures.append(
+            def publish(result):
+                payload, items = result
+                futures = [
                     self._enqueue_and_pump(
                         spec,
                         completion_context=completion_context,
                         post_complete=post_complete,
                     )
-                )
-            return payload, futures
+                    for spec, completion_context, post_complete in items
+                ]
+                return payload, futures
+
+            return await self._settle_admission(run_tx, publish, reserved=reserved)
 
     async def drain_post_complete(self) -> None:
         """Await any scheduled post-completion callbacks such as review checkpoint initialization."""
@@ -1209,12 +1188,11 @@ class AsyncOrchestrator:
                 return_when=asyncio.FIRST_COMPLETED,
             )
 
-            if worker_task in done:
-                grace_task.cancel()
-                try:
-                    await grace_task
-                except asyncio.CancelledError:
-                    pass
+            grace_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await grace_task
+
+            if worker_task in done and monotonic() < deadline:
                 try:
                     worker_result = worker_task.result()
                 except asyncio.CancelledError:
@@ -1245,12 +1223,6 @@ class AsyncOrchestrator:
                 except SchedulerError as error:
                     terminal_error = error
                 return
-
-            grace_task.cancel()
-            try:
-                await grace_task
-            except asyncio.CancelledError:
-                pass
 
             # Deadline or shutdown grace expired before a valid result was collected.
             is_timeout = monotonic() >= deadline or not self._shutdown_grace_expired.is_set()

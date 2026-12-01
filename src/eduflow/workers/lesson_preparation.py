@@ -139,7 +139,7 @@ async def propose_plan(run, client, request, max_steps, previous, completed, iss
         "required_revision": previous.revision + 1 if previous else 1,
         "maximum_steps": max_steps,
         "previous_plan": previous.model_dump() if previous else None,
-        "completed_results": [value.model_dump() for value in completed.values()],
+        "completed_results": [result.model_dump() for result, _ in completed.values()],
         "corrections": issues,
     })
     try:
@@ -239,7 +239,7 @@ def _build_step_payload(request, plan, current, citation_catalog, completed, ris
         "citation_requirements": _CITATION_REQUIREMENTS,
         "execution_requirements": _EXECUTION_REQUIREMENTS,
         "completed_results": [
-            value.model_dump() for value in completed.values()
+            result.model_dump() for result, _ in completed.values()
         ],
     }
     if risk_guidance is not None:
@@ -271,14 +271,6 @@ async def _execute_lesson_step(
     return plain_step, draft
 
 
-def _record_succeeded_step(
-    completed: dict, risk_drafts: dict[str, str], step_id: str, plain_step: StepResult, draft: str | None,
-) -> None:
-    completed[step_id] = plain_step
-    if draft is not None:
-        risk_drafts[step_id] = draft
-
-
 def _next_failure_reason(
     plain_step: StepResult, attempts: int, max_step_attempts: int, replans: int, max_replans: int,
 ) -> str | None:
@@ -292,26 +284,25 @@ def _next_failure_reason(
 
 
 def _select_intervention_draft(
-    ordered_steps: list[StepResult], risk_drafts: dict[str, str], *, complete: bool, has_risk: bool,
+    ordered_steps: list[tuple[StepResult, str | None]], *, complete: bool, has_risk: bool,
 ) -> str | None:
     if not complete or not has_risk:
         return None
-    kept_drafts = [risk_drafts[step.step_id] for step in ordered_steps if step.step_id in risk_drafts]
-    return kept_drafts[-1] if kept_drafts else None
+    return next((draft for _, draft in reversed(ordered_steps) if draft is not None), None)
 
 
 def _finalize_lesson_outcome(
-    run, plan, completed, risk_drafts, *, trusted, attempts: int, replans: int, reason: str,
+    run, plan, completed, *, trusted, attempts: int, replans: int, reason: str,
 ) -> LessonResult:
     complete = len(completed) == len(plan.steps)
     ordered_steps = [completed[step.step_id] for step in plan.steps if step.step_id in completed]
     intervention_draft = _select_intervention_draft(
-        ordered_steps, risk_drafts, complete=complete, has_risk=trusted is not None,
+        ordered_steps, complete=complete, has_risk=trusted is not None,
     )
     outcome = LessonResult(
         run_id=run.run_id, complete=complete, needs_teacher_review=not complete,
         termination_reason=reason, plan=plan,
-        completed_steps=ordered_steps,
+        completed_steps=[result for result, _ in ordered_steps],
         step_attempts=attempts, replans=replans, usage=run.usage,
         intervention_message_draft=intervention_draft,
     )
@@ -332,8 +323,7 @@ async def run_lesson(
         return _run_attainment(request, db_path, run_id, evidence_authority)
     request, trusted, citation_catalog, risk_guidance = _prepare_lesson_context(request, evidence_authority)
     attempts, replans = 0, 0
-    completed = {}
-    risk_drafts: dict[str, str] = {}
+    completed: dict[str, tuple[StepResult, str | None]] = {}
     with WorkerSession(
         db_path, "LESSON_PREPARATION", request, run_id, 1 + max_replans + max_step_attempts,
     ) as run:
@@ -355,7 +345,7 @@ async def run_lesson(
                 )
                 run.event("STEP_RESULT", {"attempt": attempts, "result": plain_step.model_dump()})
                 if plain_step.status == "succeeded":
-                    _record_succeeded_step(completed, risk_drafts, current.step_id, plain_step, draft)
+                    completed[current.step_id] = (plain_step, draft)
                     continue
                 failure_reason = _next_failure_reason(plain_step, attempts, max_step_attempts, replans, max_replans)
                 if failure_reason is not None:
@@ -372,5 +362,5 @@ async def run_lesson(
                 replans += 1
                 plan = revised
         return _finalize_lesson_outcome(
-            run, plan, completed, risk_drafts, trusted=trusted, attempts=attempts, replans=replans, reason=reason,
+            run, plan, completed, trusted=trusted, attempts=attempts, replans=replans, reason=reason,
         )

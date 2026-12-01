@@ -14,9 +14,9 @@ from eduflow.approval.application import (
     open_approval_application, reviewer_config, safe_error,
 )
 from eduflow.approval.errors import ApprovalServiceError
+from eduflow.credentials import role_credentials_are_distinct
 from eduflow.orchestration.scheduler_errors import SchedulerError
 from eduflow.router.application import (
-    OperatorConfig,
     open_interactive_application,
     operator_config,
     read_task_status_from_db,
@@ -72,7 +72,7 @@ def _arguments(argv):
     interactive = groups.add_parser("request", help="Submit natural-language interactive requests")
     request_commands = interactive.add_subparsers(dest="command", required=True)
     req_submit = request_commands.add_parser("submit", help="Submit an interactive TaskRequest from stdin")
-    req_submit.add_argument("--no-wait", action="store_true", help="Return after task queueing without waiting")
+    req_submit.add_argument("--no-wait", action="store_true", help="Unsupported for standalone requests")
 
     task = groups.add_parser("task", help="Inspect durable scheduler task status and audit trail")
     task_commands = task.add_subparsers(dest="command", required=True)
@@ -106,8 +106,7 @@ def _stdin_record(model):
         raise ApprovalServiceError("INVALID_INPUT") from None
 
 
-async def _run_approval(args):
-    reviewer = reviewer_config()
+async def _run_approval(args, reviewer):
     if reviewer is None:
         raise ApprovalServiceError("PERSISTENCE_UNAVAILABLE")
     token = os.environ.get("EDUFLOW_CLI_REVIEWER_TOKEN")
@@ -128,14 +127,8 @@ async def _run_approval(args):
         return await operation[args.command](args.identity, token=token)
 
 
-async def _run_trigger(args):
-    event_source = event_source_config()
+async def _run_trigger(args, event_source):
     if event_source is None:
-        raise TriggerError("PERSISTENCE_UNAVAILABLE")
-    reviewer = reviewer_config()
-    if reviewer is not None and compare_digest(
-        reviewer.token.encode("utf-8"), event_source.token.encode("utf-8"),
-    ):
         raise TriggerError("PERSISTENCE_UNAVAILABLE")
     token = os.environ.get("EDUFLOW_CLI_EVENT_SOURCE_TOKEN")
     if token is None and sys.stdin.isatty():
@@ -186,28 +179,13 @@ async def _run_trigger(args):
         )
 
 
-def _resolve_operator_and_token(*, allow_prompt: bool) -> tuple[OperatorConfig, str]:
-    explicit = operator_config()
-    reviewer = reviewer_config()
-    event_source = event_source_config()
-    if explicit is not None:
-        operator = explicit
-        token = os.environ.get("EDUFLOW_CLI_OPERATOR_TOKEN")
-    elif reviewer is not None:
-        operator = OperatorConfig(actor_id=reviewer.reviewer_id, token=reviewer.token)
-        token = os.environ.get("EDUFLOW_CLI_OPERATOR_TOKEN")
-        if token is None:
-            token = os.environ.get("EDUFLOW_CLI_REVIEWER_TOKEN")
-    else:
-        raise RouterError("PERSISTENCE_UNAVAILABLE")
-
-    if event_source is not None and compare_digest(operator.token.encode("utf-8"), event_source.token.encode("utf-8")):
-        raise RouterError("PERSISTENCE_UNAVAILABLE")
+def _resolve_operator_token(*, allow_prompt: bool) -> str:
+    token = os.environ.get("EDUFLOW_CLI_OPERATOR_TOKEN")
     if token is None and allow_prompt and sys.stdin.isatty():
         token = getpass("Operator credential: ")
     if not token:
         raise RouterError("FORBIDDEN")
-    return operator, token
+    return token
 
 
 def _configured_cli_retriever():
@@ -229,9 +207,8 @@ def _configured_cli_retriever():
     )
 
 
-async def _run_request(args):
-    operator, token = _resolve_operator_and_token(allow_prompt=False)
-    reviewer = reviewer_config()
+async def _run_request(operator, reviewer):
+    token = _resolve_operator_token(allow_prompt=False)
     business_path = os.environ.get("EDUFLOW_BUSINESS_DB")
     if not business_path:
         raise RouterError("PERSISTENCE_UNAVAILABLE")
@@ -245,11 +222,11 @@ async def _run_request(args):
         reviewer=reviewer,
         retrieve=_configured_cli_retriever(),
     ) as application:
-        return await application.submit_request(raw_body, token=token, wait=not args.no_wait)
+        return await application.submit_request(raw_body, token=token, wait=True)
 
 
-async def _run_task(args):
-    operator, token = _resolve_operator_and_token(allow_prompt=True)
+async def _run_task(args, operator):
+    token = _resolve_operator_token(allow_prompt=True)
     if not compare_digest(token.encode("utf-8"), operator.token.encode("utf-8")):
         raise RouterError("FORBIDDEN")
     business_path = os.environ.get("EDUFLOW_BUSINESS_DB")
@@ -259,13 +236,20 @@ async def _run_task(args):
 
 
 async def _run(args):
+    if args.group == "request" and args.no_wait:
+        raise RouterError("CLI_WAIT_REQUIRED")
+    reviewer, operator, event_source = reviewer_config(), operator_config(), event_source_config()
+    if not role_credentials_are_distinct(reviewer, operator, event_source):
+        raise RouterError("PERSISTENCE_UNAVAILABLE")
     if args.group == "trigger":
-        return await _run_trigger(args)
+        return await _run_trigger(args, event_source)
+    if args.group == "approval":
+        return await _run_approval(args, reviewer)
+    if operator is None:
+        raise RouterError("PERSISTENCE_UNAVAILABLE")
     if args.group == "request":
-        return await _run_request(args)
-    if args.group == "task":
-        return await _run_task(args)
-    return await _run_approval(args)
+        return await _run_request(operator, reviewer)
+    return await _run_task(args, operator)
 
 
 def main(argv=None) -> int:

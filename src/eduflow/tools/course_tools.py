@@ -1,4 +1,6 @@
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, ValidationInfo, field_validator
 
 COURSE_NOTES: tuple[dict[str, str], ...] = (
     {
@@ -63,31 +65,71 @@ COURSE_SCHEDULES: tuple[dict[str, str], ...] = (
     },
 )
 
-class SearchCourseNotesArgs(BaseModel):
+class _CourseToolArgs(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
+    @field_validator("keyword", "course_code", check_fields=False)
+    @classmethod
+    def strip_nonblank(cls, value: str, info: ValidationInfo) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError(f"{info.field_name} must contain non-whitespace text")
+        return stripped
+
+
+class SearchCourseNotesArgs(_CourseToolArgs):
     keyword: str = Field(min_length=1)
 
-    @field_validator("keyword", mode="after")
-    @classmethod
-    def keyword_must_contain_text(cls, value: str) -> str:
-        keyword = value.strip()
-        if not keyword:
-            raise ValueError("keyword must contain non-whitespace text")
-        return keyword
 
-class GetCourseScheduleArgs(BaseModel):
-    model_config = ConfigDict(strict=True, extra="forbid")
-
+class GetCourseScheduleArgs(_CourseToolArgs):
     course_code: str = Field(min_length=1)
 
-    @field_validator("course_code", mode="after")
-    @classmethod
-    def course_code_must_contain_text(cls, value: str) -> str:
-        course_code = value.strip()
-        if not course_code:
-            raise ValueError("course_code must contain non-whitespace text")
-        return course_code
+
+_OutputText = Annotated[str, StringConstraints(pattern=r"\S")]
+
+
+class _CourseToolOutput(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+
+class CourseNoteMatch(_CourseToolOutput):
+    note_id: _OutputText
+    title: _OutputText
+    excerpt: _OutputText
+
+
+class CourseSchedule(_CourseToolOutput):
+    course_code: _OutputText
+    course_name: _OutputText
+    day: _OutputText
+    time: _OutputText
+    location: _OutputText
+
+
+class CourseNotesFound(_CourseToolOutput):
+    status: Literal["found"]
+    matches: list[CourseNoteMatch] = Field(min_length=1)
+
+
+class CourseToolNotFound(_CourseToolOutput):
+    status: Literal["not_found"]
+    message: Literal["Not Found"]
+
+
+class CourseNotesNotFound(CourseToolNotFound):
+    matches: list[CourseNoteMatch] = Field(max_length=0)
+
+
+class CourseScheduleFound(_CourseToolOutput):
+    status: Literal["found"]
+    schedule: CourseSchedule
+
+
+COURSE_TOOL_RESULTS = {
+    "search_course_notes": TypeAdapter(CourseNotesFound | CourseNotesNotFound),
+    "get_course_schedule": TypeAdapter(CourseScheduleFound | CourseToolNotFound),
+}
+
 
 def search_course_notes(keyword: str) -> dict[str, object]:
     query = SearchCourseNotesArgs(keyword=keyword).keyword.casefold()

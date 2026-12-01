@@ -863,6 +863,61 @@ async def test_real_run_lesson_propagates_risk_draft_and_forbids_ordinary_draft(
         await lesson_preparation.run_lesson(ordinary_req, db_path=db, run_id="real-run-ordinary")
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retain_step", [False, True], ids=["invalidated", "retained"])
+async def test_risk_replan_proposes_only_drafts_from_retained_steps(tmp_path, monkeypatch, retain_step):
+    db = tmp_path / "business.sqlite"
+    initialize_database(db)
+    event = seed_dev_risk_01(db, with_recipient=True)
+    monkeypatch.setenv("EDUFLOW_MODEL", "fixture-model")
+    draft = "Synthetic risk intervention draft."
+    initial_step = {"step_id": "S1", "description": "Initial practice", "expected_output": "Practice", "dependencies": []}
+    second_step = {"step_id": "S2", "description": "Review", "expected_output": "Review", "dependencies": ["S1"]}
+    revised_step = initial_step if retain_step else {**initial_step, "description": "Revised practice"}
+    async with open_gate_c_runtime(db, tmp_path / "checkpoint.sqlite") as (_, completion, _, intake, dispatcher, authority):
+        _, reservation, _ = intake.accept_risk(json.dumps(event), token=SOURCE_TOKEN)
+        context = authority.resolve_risk(case_id="DEV-RISK-01")
+        citation = _risk_citation_token(context, context.evidence_refs[0])
+
+        def step(step_id, revision, *, message=None, issues=None):
+            return {
+                "step_id": step_id,
+                "plan_revision": revision,
+                "status": "recoverable_failure" if issues else "succeeded",
+                "content": "Synthetic lesson material.",
+                "evidence_refs": [citation],
+                "issues": issues or [],
+                "intervention_message_draft": message,
+            }
+
+        responses = [
+            {"plan_id": "risk-plan", "revision": 1, "steps": [initial_step, second_step]},
+            step("S1", 1, message=draft),
+            step("S2", 1, issues=["Revise the exercise"]),
+            {"plan_id": "risk-plan", "revision": 2, "steps": [revised_step, second_step]},
+        ]
+        if not retain_step:
+            responses.append(step("S1", 2))
+        responses.append(step("S2", 2))
+        turns = iter(responses)
+
+        async def fake_model(*args, **kwargs):
+            return (
+                {"message": {"role": "assistant", "content": json.dumps(next(turns))}},
+                TokenUsage(input_tokens=10, output_tokens=5),
+            )
+
+        monkeypatch.setattr(specialist_runtime, "request_model_turn", fake_model)
+        outcome = await dispatcher.dispatch_reservation(reservation)
+        assert outcome.status == "DISPATCHED"
+        result = completion.outcomes(reservation.thread_id)[0].output
+        assert result.complete and result.plan.revision == 2 and result.replans == 1
+        assert [step.plan_revision for step in result.completed_steps] == [1 if retain_step else 2, 2]
+        releases = sql(db, "SELECT COUNT(*) FROM proposed_actions WHERE action_type = 'RELEASE_MESSAGE'")
+        expected = (draft, [(1,)]) if retain_step else (None, [(0,)])
+        assert (result.intervention_message_draft, releases) == expected
+
+
 def test_course_isolation_and_lost_commit_recovery(tmp_path: Path, monkeypatch):
     db = tmp_path / "business.sqlite"
     initialize_database(db)

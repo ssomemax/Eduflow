@@ -38,21 +38,26 @@ class InteractiveRoute(APIRoute):
                 detail = ErrorDetail(code=error.code, message=str(error), correlation_id=error.correlation_id)
             except Exception:
                 detail = router_error_detail(RouterError("PERSISTENCE_UNAVAILABLE"))
-            return JSONResponse(
-                status_code=router_status_for(detail.code),
-                content=ErrorResponse(error=detail).model_dump(mode="json", exclude_none=True),
-            )
+            return interactive_error_response(detail)
 
         return safe_handler
 
 
 router = APIRouter(route_class=InteractiveRoute, tags=["interactive"])
 _bearer = HTTPBearer(auto_error=False)
+OperatorCredentials = Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
+
+
+def interactive_error_response(detail: ErrorDetail, *, status_code: int | None = None) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code if status_code is not None else router_status_for(detail.code),
+        content=ErrorResponse(error=detail).model_dump(mode="json", exclude_none=True),
+    )
 
 
 def request_boundary(
     request: Request,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    credentials: OperatorCredentials,
 ) -> tuple[InteractiveApplication, str]:
     """Validate Bearer token and resolve app-owned InteractiveApplication."""
     if credentials is None:

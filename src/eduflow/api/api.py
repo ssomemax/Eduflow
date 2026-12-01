@@ -4,25 +4,30 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
 from pathlib import Path
 import os
-from secrets import compare_digest
+from uuid import uuid4
 import httpx
 import logging
 from .model_client import usage_logger
 from .model_client import InvalidModelResponseError, validate_model_config
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from eduflow.approval.application import open_approval_application, reviewer_config
+from eduflow.approval.application import ErrorDetail, open_approval_application, reviewer_config
+from eduflow.credentials import role_credentials_are_distinct
 from eduflow.orchestration.checkpointing import open_checkpointer
 from eduflow.orchestration.graph import build_graph
 from eduflow.orchestration.scheduler import AsyncOrchestrator
+from eduflow.orchestration.scheduler_errors import SchedulerError
+from eduflow.orchestration.scheduler_schemas import TaskSpec
 from eduflow.retrieval.bge import BgeSmallEnEmbedder
 from eduflow.retrieval.index import IndexSettings, RetrievalError, retrieve_documents
-from eduflow.router.application import InteractiveApplication, OperatorConfig, operator_config
+from eduflow.router.application import InteractiveApplication, operator_config
+from eduflow.router.errors import RouterError
 from eduflow.triggers.application import event_source_config, open_trigger_application
 from eduflow.triggers.errors import TriggerError
 from eduflow.workers.qa import ToolExecutionError, run_qa
 from .approvals import router as approvals_router
-from .requests import router as requests_router
+from .requests import OperatorCredentials, interactive_error_response, router as requests_router
 from .triggers import router as triggers_router
 
 @asynccontextmanager
@@ -56,17 +61,7 @@ async def lifespan(_app: FastAPI):
             reviewer = reviewer_config()
             event_source = event_source_config()
             operator = operator_config()
-            if (
-                reviewer is not None
-                and event_source is not None
-                and compare_digest(reviewer.token.encode("utf-8"), event_source.token.encode("utf-8"))
-            ):
-                raise TriggerError("PERSISTENCE_UNAVAILABLE")
-            if (
-                operator is not None
-                and event_source is not None
-                and compare_digest(operator.token.encode("utf-8"), event_source.token.encode("utf-8"))
-            ):
+            if not role_credentials_are_distinct(reviewer, operator, event_source):
                 raise TriggerError("PERSISTENCE_UNAVAILABLE")
             if reviewer is not None:
                 orchestrator = AsyncOrchestrator(
@@ -93,19 +88,15 @@ async def lifespan(_app: FastAPI):
                     ))
                     _app.state.trigger_application = trigger_app
                     resources.callback(delattr, _app.state, "trigger_application")
-                interactive_operator = (
-                    operator
-                    if operator is not None
-                    else OperatorConfig(actor_id=reviewer.reviewer_id, token=reviewer.token)
-                )
-                _app.state.interactive_application = InteractiveApplication(
-                    business_path,
-                    orchestrator=orchestrator,
-                    operator=interactive_operator,
-                    completion=application.workflow.completion,
-                    workflow=application.workflow,
-                )
-                resources.callback(delattr, _app.state, "interactive_application")
+                if operator is not None:
+                    _app.state.interactive_application = InteractiveApplication(
+                        business_path,
+                        orchestrator=orchestrator,
+                        operator=operator,
+                        completion=application.workflow.completion,
+                        workflow=application.workflow,
+                    )
+                    resources.callback(delattr, _app.state, "interactive_application")
                 await orchestrator.start()
                 _app.state.orchestrator = orchestrator
                 resources.callback(delattr, _app.state, "orchestrator")
@@ -215,11 +206,47 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000, pattern=r"\S")
 
 
-@app.post("/chat")
-async def chat(request: ChatRequest) -> ChatResponse:
+async def _scheduled_chat(
+    message: str, application: InteractiveApplication, token: str | None, orchestrator: AsyncOrchestrator,
+) -> ChatResponse | JSONResponse:
+    try:
+        application.authorize(token)
+        task_id = str(uuid4())
+        admission = await orchestrator.submit(TaskSpec(
+            task_id=task_id,
+            correlation_id=task_id,
+            origin_type="REQUEST",
+            origin_id=task_id,
+            worker_type="RAG_QA",
+            input=message,
+            timeout_seconds=orchestrator.config.default_worker_timeout_seconds,
+        ))
+        record = await orchestrator.wait_for_task(admission.task_id)
+    except (RouterError, SchedulerError) as error:
+        return interactive_error_response(ErrorDetail(code=error.code, message=str(error)))
+    if record.result is not None and isinstance(record.result.output, ChatResponse):
+        return record.result.output
+    if record.error is None:
+        return interactive_error_response(
+            ErrorDetail(code="INVALID_WORKER_RESULT", message="QA returned no validated answer."), status_code=500,
+        )
+    status_code = {"TASK_TIMEOUT": 504, "WORKER_FAILED": 500, "INVALID_WORKER_RESULT": 500}.get(record.error.code)
+    return interactive_error_response(
+        ErrorDetail(code=record.error.code, message=record.error.message, correlation_id=record.correlation_id),
+        status_code=status_code,
+    )
+
+
+@app.post("/chat", response_model=ChatResponse)
+async def chat(request: ChatRequest, http_request: Request, credentials: OperatorCredentials) -> ChatResponse | JSONResponse:
+    state = http_request.app.state
+    interactive = getattr(state, "interactive_application", None)
+    if interactive is not None:
+        token = credentials.credentials if credentials is not None else None
+        return await _scheduled_chat(request.message, interactive, token, state.orchestrator)
     try:
         teaching_answer, usage = await run_qa(
-            request.message, retrieve=getattr(app.state, "document_retriever", None)
+            request.message, retrieve=getattr(state, "document_retriever", None)
         )
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Model request timed out") from None

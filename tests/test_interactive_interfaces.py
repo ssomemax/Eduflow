@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import closing
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -14,14 +15,16 @@ import httpx
 import pytest
 import uvicorn
 
-from eduflow.api import model_client
+from eduflow.api import api as api_module, model_client
 from eduflow.api.api import app
 from eduflow.api.schemas import TeachingAnswer, TokenUsage
 from eduflow.approval.schemas import MessageTarget
+from eduflow.cli import __main__ as cli
 from eduflow.orchestration.scheduler import _IN_PROCESS_OWNERS
 from eduflow.orchestration.scheduler_schemas import SchedulerConfig, TaskSpec
 from eduflow.router import nl_router
 from eduflow.storage.sqlite_store import initialize_database
+from eduflow.triggers.errors import TriggerError
 from eduflow.triggers.sources import seed_assignment
 from eduflow.workers import grading, lesson_preparation, qa, specialist_runtime
 from eduflow.workers.grading import validate_grading_draft
@@ -105,6 +108,175 @@ def forbid_live_network(monkeypatch) -> None:
     monkeypatch.setattr(model_client, "request_model_turn", no_model_turn)
     monkeypatch.setattr(specialist_runtime, "request_model_turn", no_model_turn)
     monkeypatch.setattr(qa, "request_model_turn", no_model_turn)
+
+
+def stub_router(monkeypatch, **decision):
+    async def route(*args, **kwargs):
+        return ({"message": {"role": "assistant", "content": json.dumps(decision)}},
+                TokenUsage(input_tokens=1, output_tokens=1))
+
+    monkeypatch.setattr(nl_router, "request_model_turn", route)
+
+
+ROLE_COLLISIONS = [
+    ("EDUFLOW_OPERATOR_TOKEN", REV_TOKEN),
+    ("EDUFLOW_OPERATOR_TOKEN", SRC_TOKEN),
+    ("EDUFLOW_REVIEWER_TOKEN", SRC_TOKEN),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("role", "collision"), ROLE_COLLISIONS, ids=["operator-reviewer", "operator-source", "reviewer-source"])
+async def test_fastapi_rejects_role_collisions_before_starting(tmp_path, monkeypatch, role, collision):
+    db, _ = configure_env(monkeypatch, tmp_path, with_trigger=True)
+    monkeypatch.setenv(role, collision)
+    with pytest.raises(TriggerError) as error:
+        async with app.router.lifespan_context(app):
+            pass
+    assert error.value.code == "PERSISTENCE_UNAVAILABLE"
+    assert collision not in str(error.value)
+    assert not db.exists()
+
+
+@pytest.mark.parametrize(
+    ("role", "token"),
+    [*ROLE_COLLISIONS, ("EDUFLOW_OPERATOR_TOKEN", None)],
+    ids=["operator-reviewer", "operator-source", "reviewer-source", "reviewer-only"],
+)
+def test_cli_requires_an_explicit_separate_operator(tmp_path, monkeypatch, capsys, role, token):
+    db, _ = configure_env(monkeypatch, tmp_path, with_trigger=True)
+    if token is None:
+        monkeypatch.delenv("EDUFLOW_OPERATOR_ID")
+        monkeypatch.delenv("EDUFLOW_OPERATOR_TOKEN")
+    else:
+        monkeypatch.setenv(role, token)
+    monkeypatch.setenv("EDUFLOW_CLI_OPERATOR_TOKEN", os.environ.get("EDUFLOW_OPERATOR_TOKEN", REV_TOKEN))
+    payload = {"text": "A synthetic request", "idempotency_key": "fixture"}
+    monkeypatch.setattr(cli.sys, "stdin", StringIO(json.dumps(payload)))
+    forbid_live_network(monkeypatch)
+    stub_router(monkeypatch, disposition="CLARIFICATION", clarification="Which course?", reason="Clarify")
+    exit_code = cli.main(["request", "submit"])
+
+    assert (exit_code, db.exists()) == (1, False)
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "PERSISTENCE_UNAVAILABLE"
+
+
+@pytest.mark.asyncio
+async def test_fastapi_preserves_reviewer_only_mode_without_operator_access(tmp_path, monkeypatch):
+    configure_env(monkeypatch, tmp_path)
+    monkeypatch.delenv("EDUFLOW_OPERATOR_ID")
+    monkeypatch.delenv("EDUFLOW_OPERATOR_TOKEN")
+    forbid_live_network(monkeypatch)
+    stub_router(monkeypatch, disposition="CLARIFICATION", clarification="Which course?", reason="Clarify")
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
+            assert (await client.get("/approvals/unknown", headers=REV_HEADERS)).status_code == 404
+            response = await client.post("/requests", headers=REV_HEADERS, json={
+                "text": "A synthetic request", "idempotency_key": "fixture",
+            })
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "PERSISTENCE_UNAVAILABLE"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong"}, REV_HEADERS],
+                         ids=["missing", "wrong", "reviewer"])
+async def test_full_mode_chat_denies_non_operator_credentials(tmp_path, monkeypatch, headers):
+    db, _ = configure_env(monkeypatch, tmp_path)
+    forbid_live_network(monkeypatch)
+    calls = []
+
+    async def qa_answer(message, **kwargs):
+        calls.append(message)
+        return TeachingAnswer(answer="Synthetic answer", key_points=["Point"], needs_teacher_review=False), TokenUsage(input_tokens=1, output_tokens=1)
+
+    monkeypatch.setattr(api_module, "run_qa", qa_answer)
+    monkeypatch.setattr(qa, "run_qa", qa_answer)
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
+            response = await client.post("/chat", headers=headers, json={"message": "A synthetic question"})
+    assert response.status_code in (401, 403)
+    assert calls == []
+    assert sql(db, "SELECT COUNT(*) FROM tasks") == [(0,)]
+
+
+@pytest.mark.asyncio
+async def test_full_mode_chat_uses_the_shared_queue_and_persists_completion(tmp_path, monkeypatch):
+    db, _ = configure_env(monkeypatch, tmp_path, with_reviewer=False)
+    forbid_live_network(monkeypatch)
+    hold, saturated = asyncio.Event(), asyncio.Event()
+    running = 0
+    usage = TokenUsage(input_tokens=1, output_tokens=1)
+
+    async def scheduled_qa(message, **kwargs):
+        nonlocal running
+        if message == "Hold queue fixture":
+            running += 1
+            if running == 3:
+                saturated.set()
+            await hold.wait()
+        return TeachingAnswer(answer="Scheduled answer", key_points=["Point"], needs_teacher_review=False), usage
+
+    async def legacy_qa(message, **kwargs):
+        return TeachingAnswer(answer="Legacy answer", key_points=["Point"], needs_teacher_review=False), usage
+
+    monkeypatch.setattr(qa, "run_qa", scheduled_qa)
+    monkeypatch.setattr(api_module, "run_qa", legacy_qa)
+    async with app.router.lifespan_context(app):
+        orchestrator = app.state.orchestrator
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
+            try:
+                for index in range(35):
+                    task_id = f"occupy-{index}"
+                    await orchestrator.submit(TaskSpec(task_id=task_id, correlation_id=task_id, origin_type="REQUEST",
+                                                       origin_id=task_id, worker_type="RAG_QA", input="Hold queue fixture"))
+                await asyncio.wait_for(saturated.wait(), 5)
+                assert orchestrator.active_count == 3 and orchestrator.queued_count == 32
+                overflow = await client.post("/chat", headers=OP_HEADERS, json={"message": "Overflow"})
+                assert overflow.status_code == 503
+                assert overflow.json()["error"]["code"] == "QUEUE_FULL"
+                assert sql(db, "SELECT COUNT(*) FROM tasks") == [(35,)]
+            finally:
+                hold.set()
+            await orchestrator.collect([f"occupy-{index}" for index in range(35)])
+            response = await client.post("/chat", headers=OP_HEADERS, json={"message": "Run inside the scheduler"})
+
+    assert response.status_code == 200
+    assert response.json()["result"]["answer"] == "Scheduled answer"
+    task_id, status = sql(db, "SELECT task_id, status FROM tasks WHERE task_id NOT LIKE 'occupy-%'")[0]
+    assert status == "SUCCEEDED"
+    assert sql(db, "SELECT to_status FROM task_audit_events WHERE task_id = ? ORDER BY audit_id", task_id) == [
+        ("QUEUED",), ("RUNNING",), ("SUCCEEDED",),
+    ]
+
+
+def test_cli_rejects_standalone_no_wait_before_admission(tmp_path, monkeypatch, capsys):
+    db, _ = configure_env(monkeypatch, tmp_path, with_reviewer=False)
+    initialize_database(db)
+    monkeypatch.setenv("EDUFLOW_CLI_OPERATOR_TOKEN", OP_TOKEN)
+    monkeypatch.setattr(cli.sys, "stdin", StringIO(json.dumps({
+        "text": "A synthetic question", "idempotency_key": "fixture",
+    })))
+    forbid_live_network(monkeypatch)
+    stub_router(monkeypatch, disposition="DISPATCH", workers=[{"worker_type": "RAG_QA", "query": "A synthetic question"}], reason="Question")
+    exit_code = cli.main(["request", "submit", "--no-wait"])
+
+    assert (exit_code, sql(db, "SELECT COUNT(*) FROM tasks")) == (1, [(0,)])
+    error = json.loads(capsys.readouterr().out)["error"]
+    assert "--no-wait" in error["message"]
+    assert sql(db, "SELECT COUNT(*) FROM interactive_requests") == [(0,)]
+
+    async def answer(query, **kwargs):
+        return TeachingAnswer(answer="Synthetic answer", key_points=["Point"], needs_teacher_review=False), TokenUsage(input_tokens=1, output_tokens=1)
+
+    monkeypatch.setattr(qa, "run_qa", answer)
+    assert cli.main(["request", "submit"]) == 0
+    submitted = json.loads(capsys.readouterr().out)
+    assert submitted["tasks"][0]["status"] == "SUCCEEDED"
+    task_id = submitted["task_ids"][0]
+    assert cli.main(["task", "status", task_id]) == 0
+    inspected = json.loads(capsys.readouterr().out)
+    assert (inspected["task_id"], inspected["status"]) == (task_id, "SUCCEEDED")
 
 
 def make_grading_request(submission_id: str = "sub-int-1") -> GradingRequest:

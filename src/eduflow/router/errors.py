@@ -4,6 +4,7 @@ from eduflow.approval.application import ErrorDetail
 
 _MESSAGES = {
     "INVALID_INPUT": "The submitted request is invalid.",
+    "CLI_WAIT_REQUIRED": "Standalone CLI requests require waiting for completion. Omit --no-wait.",
     "FORBIDDEN": "Interactive request credentials are invalid or mismatched.",
     "NOT_FOUND": "The referenced synthetic record could not be found.",
     "IDEMPOTENCY_CONFLICT": "The idempotency key was reused with different request content.",

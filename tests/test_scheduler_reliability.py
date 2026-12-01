@@ -8,6 +8,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+from threading import Event
 
 import httpx
 import pytest
@@ -17,6 +18,7 @@ from eduflow.api.model_client import InvalidModelResponseError
 from eduflow.api.schemas import TeachingAnswer, TokenUsage
 from eduflow.approval.schemas import DecisionInput, MessageTarget
 from eduflow.approval.service import ApprovalService
+from eduflow.orchestration import scheduler
 from eduflow.orchestration.completion import CompletionService
 from eduflow.orchestration.scheduler import AsyncOrchestrator, CompletionContext, open_orchestrator
 from eduflow.orchestration.scheduler_errors import SchedulerError
@@ -144,6 +146,152 @@ def seed_completion_task(
         recipient=recipient,
     )
     return req
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("entry_point", ["submit", "admit_custom", "admit_batch"])
+async def test_cancelled_admission_publishes_committed_work(tmp_path, monkeypatch, entry_point):
+    forbid_live_model_calls(monkeypatch)
+    loop = asyncio.get_running_loop()
+    entered, committed = asyncio.Event(), asyncio.Event()
+    release_commit = Event()
+    calls = []
+
+    async def mock_qa(query, **kwargs):
+        calls.append(query)
+        return TeachingAnswer(answer="Synthetic answer", key_points=["Point"], needs_teacher_review=False), TokenUsage(input_tokens=1, output_tokens=1)
+
+    spec = TaskSpec(task_id="cancel-admit", correlation_id="c", origin_type="REQUEST",
+                    origin_id="cancel-admit", worker_type="RAG_QA", input="A synthetic question")
+    monkeypatch.setattr(qa, "run_qa", mock_qa)
+    async with open_orchestrator(tmp_path / "tasks.sqlite") as orch:
+        commit = orch._commit_admission
+
+        def hold_commit(conn):
+            loop.call_soon_threadsafe(entered.set)
+            assert release_commit.wait(5)
+            commit(conn)
+            loop.call_soon_threadsafe(committed.set)
+
+        monkeypatch.setattr(orch, "_commit_admission", hold_commit)
+        calls_by_entry_point = {
+            "submit": lambda: orch.submit(spec),
+            "admit_custom": lambda: orch.admit_custom(lambda *args, **kwargs: ("receipt", spec, None, None)),
+            "admit_batch": lambda: orch.admit_batch(lambda *args, **kwargs: ("receipt", [(spec, None, None)]), max_new_tasks=1),
+        }
+        admission = asyncio.create_task(calls_by_entry_point[entry_point]())
+        try:
+            await asyncio.wait_for(entered.wait(), 5)
+            admission.cancel()
+            # Let the cancellation reach the awaiting coroutine while the commit is held.
+            checkpoint = asyncio.Event()
+            loop.call_soon(checkpoint.set)
+            await checkpoint.wait()
+        finally:
+            release_commit.set()
+        with pytest.raises(asyncio.CancelledError):
+            await admission
+        await asyncio.wait_for(committed.wait(), 5)
+
+        assert orch.queued_count == 0, f"committed task is {orch.get_task(spec.task_id).status} with leaked capacity"
+        record = await asyncio.wait_for(orch.wait_for_task(spec.task_id), 5)
+        assert record.status == "SUCCEEDED"
+        assert [event.to_status for event in orch.get_audit_events(spec.task_id)] == ["QUEUED", "RUNNING", "SUCCEEDED"]
+        assert (await orch.submit(spec)).replayed
+        assert calls == [spec.input]
+
+
+@pytest.mark.asyncio
+async def test_qa_timeout_holds_slot_until_retrieval_thread_exits(tmp_path, monkeypatch):
+    forbid_live_model_calls(monkeypatch)
+    monkeypatch.setenv("EDUFLOW_MODEL", "fixture-model")
+    loop = asyncio.get_running_loop()
+    entered, timed_out = asyncio.Event(), asyncio.Event()
+    release, retrieved = Event(), Event()
+    worker_returned = asyncio.Event()
+    sibling_observations = []
+    now = 100.0
+    monkeypatch.setattr(scheduler, "monotonic", lambda: now)
+    run_qa = qa.run_qa
+
+    def retrieve(query):
+        loop.call_soon_threadsafe(entered.set)
+        assert release.wait(5)
+        retrieved.set()
+        return ()
+
+    async def qa_runner(query, *, retrieve):
+        if query == "Blocked retrieval":
+            try:
+                return await run_qa(query, retrieve=retrieve)
+            finally:
+                worker_returned.set()
+        sibling_observations.append(retrieved.is_set())
+        return TeachingAnswer(answer="Synthetic answer", key_points=["Point"], needs_teacher_review=False), TokenUsage(input_tokens=1, output_tokens=1)
+
+    config = SchedulerConfig(max_active=1, default_worker_timeout_seconds=60.0)
+    monkeypatch.setattr(qa, "run_qa", qa_runner)
+    async with open_orchestrator(tmp_path / "tasks.sqlite", config=config, retrieve=retrieve) as orch:
+        commit = orch._commit_terminal_sync
+
+        def mark_timeout(entry, *, expected_from, worker_result):
+            record = commit(entry, expected_from=expected_from, worker_result=worker_result)
+            if entry.spec.task_id == "retrieval" and record.status == "TIMED_OUT":
+                loop.call_soon_threadsafe(timed_out.set)
+            return record
+
+        monkeypatch.setattr(orch, "_commit_terminal_sync", mark_timeout)
+        await orch.submit(TaskSpec(task_id="retrieval", correlation_id="c1", origin_type="REQUEST",
+                                   origin_id="retrieval", worker_type="RAG_QA", input="Blocked retrieval"))
+        try:
+            await asyncio.wait_for(entered.wait(), 5)
+            await orch.submit(TaskSpec(task_id="sibling", correlation_id="c2", origin_type="REQUEST",
+                                       origin_id="sibling", worker_type="RAG_QA", input="A different question"))
+            now += 60.0
+            # Wake the scheduler wait at the controlled deadline without a wall-clock race.
+            orch._shutdown_grace_expired.set()
+            await asyncio.wait_for(timed_out.wait(), 5)
+            assert not worker_returned.is_set(), "QA returned from cancellation before retrieval finished"
+            assert orch.active_count == 1 and orch.get_task("sibling").status == "QUEUED"
+        finally:
+            orch._shutdown_grace_expired.clear()
+            release.set()
+        records = await asyncio.wait_for(orch.collect(["retrieval", "sibling"]), 5)
+        assert records["retrieval"].status == "TIMED_OUT"
+        assert records["sibling"].status == "SUCCEEDED"
+        assert sibling_observations == [True] and orch.peak_active == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("elapsed", [1.0, 2.0], ids=["at-deadline", "past-deadline"])
+async def test_worker_done_at_deadline_is_timed_out_without_approvals(tmp_path, monkeypatch, elapsed):
+    forbid_live_model_calls(monkeypatch)
+    db = tmp_path / "tasks.sqlite"
+    initialize_database(db)
+    completion = CompletionService(ApprovalService(db))
+    req = seed_completion_task(db, completion, task_id="late", request_id="request",
+                               thread_id="thread", correlation_id="c", student_id="stu", submission_id="sub")
+    now = 100.0
+    monkeypatch.setattr(scheduler, "monotonic", lambda: now)
+
+    async def late_grade(request, *, db_path, run_id):
+        nonlocal now
+        now += elapsed
+        return make_grading_outcome(request, run_id)
+
+    monkeypatch.setattr(grading, "run_grading", late_grade)
+    async with open_orchestrator(db, completion=completion) as orch:
+        await orch.submit(
+            TaskSpec(task_id="late", correlation_id="c", origin_type="REQUEST", origin_id="request",
+                     request_id="request", worker_type="ASSIGNMENT_GRADING", input=req, timeout_seconds=1.0),
+            completion_context=CompletionContext(thread_id="thread", correlation_id="c"),
+        )
+        record = await asyncio.wait_for(orch.wait_for_task("late"), 5)
+        approvals = sql(db, "SELECT COUNT(*) FROM approval_requests")
+        assert (record.status, approvals) == ("TIMED_OUT", [(0,)])
+        assert record.result.output is None and record.error.code == "TASK_TIMEOUT"
+        assert [event.to_status for event in orch.get_audit_events("late")] == ["QUEUED", "RUNNING", "TIMED_OUT"]
+        assert sql(db, "SELECT COUNT(*) FROM approval_execution_receipts") == [(0,)]
 
 
 @pytest.mark.asyncio
