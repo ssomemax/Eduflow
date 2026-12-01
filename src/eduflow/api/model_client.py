@@ -3,12 +3,13 @@ import os
 import httpx
 import json
 import asyncio
-import logging
 from time import monotonic
-from uuid import uuid4
 from pydantic import ValidationError
 from .schemas import TeachingAnswer, TokenUsage
 from collections.abc import Mapping
+
+from eduflow.orchestration.model_budget import ModelLimits
+from eduflow.orchestration.trace import TASK_TRACE, emit_usage, usage_logger as usage_logger
 
 class InvalidModelResponseError(Exception):
     """The upstream response did not contain a usable answer."""
@@ -45,9 +46,6 @@ def extract_usage(payload: Mapping[str, object]) -> TokenUsage:
         output_tokens=_token_count(payload.get("eval_count")),
     )
 
-usage_logger = logging.getLogger("eduflow.usage")
-
-
 def log_usage(
     *,
     request_id: str,
@@ -69,7 +67,8 @@ def log_usage(
     }
     if execution is not None:
         record.update(execution)
-    usage_logger.info("%s", json.dumps(record))
+    stop_reason = record.get("termination_reason") or status.upper()
+    emit_usage(record, "run_usage", stop_reason=stop_reason)
 
 async def request_model_turn(
     client: httpx.AsyncClient,
@@ -85,6 +84,7 @@ async def request_model_turn(
         "model": model,
         "messages": messages,
         "stream": False,
+        "options": ModelLimits.from_environment().options(),
     }
     if think is not None:
         payload["think"] = think
@@ -93,7 +93,29 @@ async def request_model_turn(
     else:
         payload["tools"] = tools
 
-    response = await client.post(f"{base_url.rstrip('/')}/api/chat", json=payload)
+    url = f"{base_url.rstrip('/')}/api/chat"
+    trace = TASK_TRACE.get()
+    if trace is None:
+        return await _post_turn(client, url, payload)
+    trace.model_calls += 1
+    trace.model_tag = model
+    started_at = monotonic()
+    event = {"call_number": trace.model_calls, "input_tokens": None, "output_tokens": None,
+             "status": "failure"}
+    stop_reason = "MODEL_CALL_FAILED"
+    try:
+        result, usage = await _post_turn(client, url, payload)
+        event.update(usage.model_dump(), status="success")
+        reason = result.get("done_reason")
+        stop_reason = reason.upper() if reason in ("stop", "length") else None
+        return result, usage
+    finally:
+        event["duration_ms"] = round((monotonic() - started_at) * 1000, 2)
+        emit_usage(event, "model_called", stop_reason=stop_reason)
+
+
+async def _post_turn(client, url, payload) -> tuple[dict[str, object], TokenUsage]:
+    response = await client.post(url, json=payload)
     response.raise_for_status()
 
     try:

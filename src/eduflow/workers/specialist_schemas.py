@@ -80,12 +80,31 @@ class GradingResult(GradingDraft):
     maximum_score: Annotated[Number, Field(gt=0)]
 
 
+class JudgeEvidence(StrictRecord):
+    kind: Literal["observed", "absence"]
+    refs: list[Text] = Field(min_length=1)
+
+
+class JudgeDeduction(StrictRecord):
+    rubric_anchor: Text
+    points: Annotated[Number, Field(gt=0)]
+    evidence: JudgeEvidence
+
+
+class CriterionJudgment(StrictRecord):
+    criterion_id: Text
+    score: Annotated[Number, Field(ge=0)]
+    evidence: JudgeEvidence
+    deductions: list[JudgeDeduction]
+
+
 class EvaluationResult(StrictRecord):
     passed: bool
     issues: list[Text]
     evidence_refs: list[Text] = Field(min_length=1)
     suggested_corrections: list[Text]
     reflection_summary: Text = Field(max_length=1000)
+    criterion_judgments: list[CriterionJudgment] = Field(min_length=1)
 
 
 class GradingOutcome(StrictRecord):

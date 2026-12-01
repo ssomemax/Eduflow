@@ -781,6 +781,55 @@ async def test_tampered_context_invalid_risk_citation_and_optional_no_message(tm
 
 
 @pytest.mark.asyncio
+async def test_risk_lesson_requires_pinned_claims_and_final_example_check(tmp_path: Path, monkeypatch):
+    db = tmp_path / "business.sqlite"
+    initialize_database(db)
+    event_data = seed_dev_risk_01(db, with_recipient=True)
+    monkeypatch.setenv("EDUFLOW_MODEL", "fixture-model")
+    execution_inputs = []
+
+    async def fake_model(client, **kwargs):
+        data = json.loads(kwargs["messages"][1]["content"])
+        if "step" in data:
+            execution_inputs.append(data)
+            reply = {
+                "step_id": data["step"]["step_id"], "plan_revision": data["plan"]["revision"],
+                "status": "succeeded", "content": "Worked example: 1/2 becomes 2/4. Check: 1×4 = 2×2.",
+                "evidence_refs": list(data["citation_catalog"]), "issues": [],
+                "intervention_message_draft": "We propose more practice with equivalent fractions.",
+            }
+        else:
+            reply = {
+                "plan_id": "worked-example", "revision": 1, "steps": [{
+                    "step_id": "S1", "description": "Work through an equivalent fraction",
+                    "expected_output": "A worked example with a check and proposed practice", "dependencies": [],
+                }],
+            }
+        return (
+            {"message": {"role": "assistant", "content": json.dumps(reply)}},
+            TokenUsage(input_tokens=10, output_tokens=5),
+        )
+
+    monkeypatch.setattr(specialist_runtime, "request_model_turn", fake_model)
+    async with open_gate_c_runtime(db, tmp_path / "checkpoint.sqlite") as (_, _, _, intake, dispatcher, _):
+        _, reservation, _ = intake.accept_risk(json.dumps(event_data), token=SOURCE_TOKEN)
+        assert reservation is not None
+        outcome = await dispatcher.dispatch_reservation(reservation)
+    assert outcome.status == "DISPATCHED"
+    (execution,) = execution_inputs
+    required_risk_terms = (
+        "student mastery", "completed worksheets or activities", "external advising",
+        "cohort placement", "skills gaps", "only when risk_context explicitly documents",
+    )
+    guidance = execution["risk_guidance"]
+    execution_requirements = execution["execution_requirements"]
+    assert (
+        [term for term in required_risk_terms if term not in guidance],
+        "final check or verification against the original problem" in execution_requirements,
+    ) == ([], True)
+
+
+@pytest.mark.asyncio
 async def test_real_run_lesson_propagates_risk_draft_and_forbids_ordinary_draft(tmp_path: Path, monkeypatch):
     db = tmp_path / "business.sqlite"
     initialize_database(db)
@@ -874,6 +923,7 @@ async def test_risk_replan_proposes_only_drafts_from_retained_steps(tmp_path, mo
     initial_step = {"step_id": "S1", "description": "Initial practice", "expected_output": "Practice", "dependencies": []}
     second_step = {"step_id": "S2", "description": "Review", "expected_output": "Review", "dependencies": ["S1"]}
     revised_step = initial_step if retain_step else {**initial_step, "description": "Revised practice"}
+    revised_review = {**second_step, "expected_output": "Review with a revised practice exercise"}
     async with open_gate_c_runtime(db, tmp_path / "checkpoint.sqlite") as (_, completion, _, intake, dispatcher, authority):
         _, reservation, _ = intake.accept_risk(json.dumps(event), token=SOURCE_TOKEN)
         context = authority.resolve_risk(case_id="DEV-RISK-01")
@@ -894,7 +944,7 @@ async def test_risk_replan_proposes_only_drafts_from_retained_steps(tmp_path, mo
             {"plan_id": "risk-plan", "revision": 1, "steps": [initial_step, second_step]},
             step("S1", 1, message=draft),
             step("S2", 1, issues=["Revise the exercise"]),
-            {"plan_id": "risk-plan", "revision": 2, "steps": [revised_step, second_step]},
+            {"plan_id": "risk-plan", "revision": 2, "steps": [revised_step, revised_review]},
         ]
         if not retain_step:
             responses.append(step("S1", 2))

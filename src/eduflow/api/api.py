@@ -10,6 +10,8 @@ import logging
 from .model_client import usage_logger
 from .model_client import InvalidModelResponseError, validate_model_config
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from eduflow.approval.application import ErrorDetail, open_approval_application, reviewer_config
@@ -257,3 +259,12 @@ async def chat(request: ChatRequest, http_request: Request, credentials: Operato
     except ToolExecutionError:
         raise HTTPException(status_code=500, detail="Course tool failed") from None
     return ChatResponse(result=teaching_answer, usage=usage)
+
+
+@app.exception_handler(RequestValidationError)
+async def safe_chat_validation(request: Request, error: RequestValidationError) -> JSONResponse:
+    if request.scope.get("endpoint") is chat:
+        return JSONResponse(status_code=422, content={
+            "detail": [{"loc": ["body"], "msg": "Invalid chat request", "type": "value_error"}],
+        })
+    return await request_validation_exception_handler(request, error)

@@ -15,6 +15,8 @@ from pydantic import ValidationError
 
 from eduflow.api.schemas import TokenUsage
 from eduflow.orchestration.graph import build_graph, invoke_graph
+from eduflow.orchestration.scheduler import open_orchestrator
+from eduflow.orchestration.scheduler_schemas import TaskSpec
 from eduflow.storage.sqlite_store import get_worker_run
 from eduflow.workers import specialist_runtime as runtime
 from eduflow.workers.evidence_gate import (
@@ -235,6 +237,39 @@ async def test_direct_graph_equivalence_zero_provider_and_durable_audit(tmp_path
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("scenario", ["canonical", "incorrect_count", "missing_authority"])
+async def test_scheduler_rechecks_attainment_when_completion_is_unbound(tmp_path, monkeypatch, scenario):
+    source = authority()
+
+    def forbidden_client(*args, **kwargs):
+        pytest.fail("Attainment initialized a model client")
+
+    async def lesson_runner(req, *, db_path, run_id, evidence_authority):
+        result = await run_lesson(req, db_path=db_path, run_id=run_id, evidence_authority=source)
+        if scenario == "incorrect_count":
+            wrong_count = result.attainment_result.model_copy(update={"met_count": 0, "met_student_ids": []})
+            return result.model_copy(update={"attainment_result": wrong_count})
+        return result
+
+    monkeypatch.setattr(httpx, "AsyncClient", forbidden_client)
+    monkeypatch.setattr("eduflow.workers.lesson_preparation.run_lesson", lesson_runner)
+    spec = TaskSpec(
+        task_id="attainment", origin_type="REQUEST", origin_id="request", correlation_id="trace",
+        worker_type="LESSON_PREPARATION", input=request(),
+    )
+    options = {"evidence_authority": source} if scenario != "missing_authority" else {}
+    async with open_orchestrator(tmp_path / "scheduler.db", **options) as scheduler:
+        await scheduler.submit(spec)
+        outcome = await scheduler.wait_for_task(spec.task_id)
+        if scenario == "canonical":
+            assert outcome.status == "SUCCEEDED" and outcome.result.output.attainment_result.met_count == 2
+        else:
+            assert outcome.status == "FAILED" and outcome.error.code == "INVALID_WORKER_RESULT"
+            assert outcome.result.output is None
+            assert scheduler.get_audit_events(spec.task_id)[-1].stop_reason == "INVALID_WORKER_RESULT"
+
+
+@pytest.mark.asyncio
 async def test_tampered_evidence_is_audited_without_provider(tmp_path, monkeypatch):
     monkeypatch.delenv("EDUFLOW_MODEL", raising=False)
 
@@ -343,8 +378,11 @@ async def test_lesson_catalog_matches_validator_and_survives_replan(tmp_path, mo
         data = json.loads(kwargs["messages"][1]["content"])
         catalog = data["citation_catalog"]
         assert catalog == expected
-        if calls in (1, 3):
-            body = {**plan, "revision": 1 if calls == 1 else 2}
+        if calls == 1:
+            body = {**plan, "revision": 1}
+        elif calls == 3:
+            revised_step = {**plan["steps"][0], "expected_output": "Revised draft citing the pinned references"}
+            body = {**plan, "revision": 2, "steps": [revised_step]}
         else:
             revision = data["plan"]["revision"]
             validated_plan = LessonPlan.model_validate(data["plan"])

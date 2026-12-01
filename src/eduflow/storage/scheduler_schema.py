@@ -123,4 +123,25 @@ BEFORE DELETE ON task_audit_events
 BEGIN
     SELECT RAISE(ABORT, 'Task audit history is immutable');
 END;
+
+CREATE TABLE IF NOT EXISTS task_audit_trace (
+    audit_id INTEGER PRIMARY KEY REFERENCES task_audit_events(audit_id),
+    model_tag TEXT,
+    prompt_version TEXT,
+    schema_version TEXT,
+    tool_version TEXT,
+    stop_reason TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS task_audit_trace_no_update
+BEFORE UPDATE ON task_audit_trace
+BEGIN
+    SELECT RAISE(ABORT, 'Task audit trace is immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS task_audit_trace_no_delete
+BEFORE DELETE ON task_audit_trace
+BEGIN
+    SELECT RAISE(ABORT, 'Task audit trace is immutable');
+END;
 """

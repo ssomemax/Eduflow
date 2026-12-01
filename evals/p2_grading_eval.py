@@ -34,6 +34,27 @@ REV_ID = "p2-grading-reviewer"
 REV_TOKEN = "p2-grading-reviewer-token"
 
 
+def _mock_judgments(request: dict, draft: dict) -> list[dict]:
+    criteria = {criterion["criterion_id"]: criterion for criterion in request["rubric"]["criteria"]}
+    catalog = sorted(request["submission_evidence"])
+    judgments = []
+    for assessment in draft["rubric_assessments"]:
+        criterion_id = assessment["criterion_id"]
+        criterion = criteria[criterion_id]
+        score = assessment["score"]
+        points = Decimal(str(criterion["maximum"])) - Decimal(str(score))
+        deductions = [{
+            "rubric_anchor": criterion["description"], "points": float(points),
+            "evidence": {"kind": "absence", "refs": catalog},
+        }] if points else []
+        judgments.append({
+            "criterion_id": criterion_id, "score": score,
+            "evidence": {"kind": "observed", "refs": assessment["evidence_refs"]},
+            "deductions": deductions,
+        })
+    return judgments
+
+
 async def evaluate_grading(*, mode: str, suite: str = "p2_v1", freeze_path: Path | None = None) -> dict:
     case_file, default_freeze = resolve_p2_suite(suite, "grading_cases.json")
     freeze_info = verify_p2_freeze([case_file], freeze_path=freeze_path or default_freeze)
@@ -53,6 +74,7 @@ async def evaluate_grading(*, mode: str, suite: str = "p2_v1", freeze_path: Path
                 "evidence_refs": [ev_keys[0]],
                 "suggested_corrections": [],
                 "reflection_summary": "All criteria verified against evidence.",
+                "criterion_judgments": _mock_judgments(req_dict, user_data["draft"]),
             }
         else:
             assessments = []
@@ -86,7 +108,8 @@ async def evaluate_grading(*, mode: str, suite: str = "p2_v1", freeze_path: Path
 
     async def live_post(self_client, url, **kwargs):
         if str(url) == provider_url and isinstance(kwargs.get("json"), dict):
-            kwargs["json"].update(think=False, options={"temperature": 0, "seed": 42})
+            payload = kwargs["json"]
+            payload.update(think=False, options={**payload.get("options", {}), "temperature": 0, "seed": 42})
         return await original_post(self_client, url, **kwargs)
 
     os.environ.setdefault("EDUFLOW_MODEL", "qwen3.5:9b")

@@ -63,9 +63,24 @@ def draft():
 
 
 def evaluation(passed=True):
+    anchors = {
+        "correctness": ("Functional correctness", 10.0),
+        "design": ("OOP design", 5.0),
+        "errors": ("Error handling", 10.0),
+        "readability": ("Readability", 3.0),
+    }
     return {"passed": passed, "issues": [] if passed else ["Missing justification"],
             "evidence_refs": ["line-1"], "suggested_corrections": [] if passed else ["Explain criterion evidence"],
-            "reflection_summary": "The draft needs evidence review."}
+            "reflection_summary": "The draft needs evidence review.",
+            "criterion_judgments": [
+                {"criterion_id": item["criterion_id"], "score": item["score"],
+                 "evidence": {"kind": "observed", "refs": ["line-1"]}, "deductions": [
+                     {"rubric_anchor": anchors[item["criterion_id"]][0],
+                      "points": anchors[item["criterion_id"]][1],
+                      "evidence": {"kind": "absence", "refs": ["line-1", "line-2"]}},
+                 ]}
+                for item in draft()["rubric_assessments"]
+            ]}
 
 
 def step(step_id="s1", dependencies=()):
@@ -144,7 +159,7 @@ async def test_grading_reflection_revision_and_exhaustion(tmp_path, model, gradi
     model.side_effect=[draft(),evaluation(False)]*3
     result=await run_grading(grading_request,db_path=tmp_path/"exhausted.db")
     assert result.status=="review_required" and result.result.proposed_score==72
-    assert result.termination_reason=="MAX_ATTEMPTS_REACHED" and model.call_count==6
+    assert result.termination_reason=="NON_PROGRESS" and model.call_count==4
 
 
 @pytest.mark.asyncio
@@ -216,7 +231,7 @@ async def test_replan_budget_and_incomplete_result(tmp_path, model, lesson_reque
                        plan(2),step_result(revision=2,status="recoverable_failure")]
     result=await run_lesson(lesson_request,db_path=tmp_path/"budget.db")
     assert not result.complete and result.needs_teacher_review
-    assert result.termination_reason=="MAX_REPLANS_REACHED" and model.call_count==4
+    assert result.termination_reason=="NON_PROGRESS" and model.call_count==3
 
 
 @pytest.mark.asyncio
@@ -552,12 +567,12 @@ async def test_executor_missing_attainment_evidence_stays_failure(tmp_path, mode
     db = tmp_path / "negative.db"
     result = await run_lesson(executor_cases["D_negative"], db_path=db, run_id="negative")
     assert not result.complete and result.needs_teacher_review
-    assert result.completed_steps == [] and result.termination_reason == "MAX_REPLANS_REACHED"
-    assert result.replans == 1 and result.step_attempts == 2 and model.call_count == 4
+    assert result.completed_steps == [] and result.termination_reason == "NON_PROGRESS"
+    assert result.replans == 1 and result.step_attempts == 1 and model.call_count == 3
     run = store.get_worker_run(db, "negative")
     assert [p["revision"] for p in run["plans"]] == [1, 2]
     failures = [e["payload"]["result"] for e in run["events"] if e["kind"] == "STEP_RESULT"]
-    assert len(failures) == 2
+    assert len(failures) == 1
     assert all(r["status"] == "recoverable_failure" and r["content"] == failed["content"] for r in failures)
     with sqlite3.connect(db) as connection:
         assert connection.execute("SELECT count(*) FROM student_facts").fetchone()[0] == 0

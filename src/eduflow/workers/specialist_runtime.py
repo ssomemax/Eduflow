@@ -11,6 +11,8 @@ from pydantic import ValidationError
 from eduflow.api.model_client import InvalidModelResponseError, log_usage, request_model_turn
 from eduflow.api.schemas import TokenUsage
 from eduflow.orchestration.budget import effective_model_timeout
+from eduflow.orchestration.model_budget import ReviewRequired, RunBudget
+from eduflow.orchestration.trace import set_versions
 from eduflow.storage import sqlite_store as store
 from eduflow.workers.qa import aggregate_usage
 from .rejection_metadata import build_rejection_metadata
@@ -22,6 +24,8 @@ def bounded_integer(value: int, name: str, maximum: int, minimum: int = 1) -> No
 
 
 def failure_kind(error: BaseException) -> tuple[str, str]:
+    if isinstance(error, ReviewRequired):
+        return "INCOMPLETE", error.reason.value
     if isinstance(error, asyncio.CancelledError):
         return "CANCELLED", "CANCELLED"
     if isinstance(error, httpx.TimeoutException):
@@ -46,6 +50,7 @@ class WorkerSession:
         self.worker_type = worker_type
         self.request = request
         self.call_limit = call_limit
+        self.budget = RunBudget()
         self.model = os.environ["EDUFLOW_MODEL"]
         self.base_url = os.environ.get("EDUFLOW_OLLAMA_URL", "http://127.0.0.1:11434")
         self.timeout = float(os.environ.get("EDUFLOW_MODEL_TIMEOUT_SECONDS", "30"))
@@ -86,11 +91,17 @@ class WorkerSession:
             usage=self.turn_usage[-1], error=error,
         ))
 
-    async def call(self, client: httpx.AsyncClient, task: str, schema, data: dict):
+    async def call(
+        self, client: httpx.AsyncClient, task: str, schema, data: dict, *, response_schema: dict | None = None,
+    ):
         if len(self.turn_usage) >= self.call_limit:
             raise RuntimeError("Worker model budget exhausted")
+        schema_version = "v2" if task == "grading evaluation" else "v1"
+        prompt_revision = "v2" if task == "lesson step" else schema_version
+        prompt_version = f"{task.replace(' ', '-')}-{prompt_revision}"
+        set_versions(prompt_version, f"{schema.__name__}:{schema_version}")
+        self.budget.check_next_call()
         self.event("MODEL_CALL_STARTED", {"task": task, "call_number": len(self.turn_usage) + 1})
-        self.turn_usage.append(TokenUsage(input_tokens=None, output_tokens=None))
         messages = [
             {"role": "system", "content": (
                 f"Perform the {task} task using only the supplied fictional records. "
@@ -102,21 +113,31 @@ class WorkerSession:
             )},
             {"role": "user", "content": json.dumps(data, ensure_ascii=True)},
         ]
+        payload, usage = await self._request(client, schema, messages, response_schema)
+        self.event("MODEL_RESPONSE", {
+            "task": task, "call_number": len(self.turn_usage), "usage": usage.model_dump(),
+        })
+        return self._parse_response(payload, schema)
+
+    async def _request(self, client, schema, messages, response_schema):
+        self.turn_usage.append(TokenUsage(input_tokens=None, output_tokens=None))
         try:
             call_timeout = effective_model_timeout(self.timeout)
             if call_timeout != self.timeout and hasattr(client, "timeout"):
                 client.timeout = httpx.Timeout(call_timeout)
             payload, usage = await request_model_turn(
                 client, base_url=self.base_url, model=self.model, messages=messages,
-                response_schema=schema.model_json_schema(),
+                response_schema=response_schema if response_schema is not None else schema.model_json_schema(),
                 think=False if self.model.split(":")[0] == "qwen3.5" else None,
             )
         except InvalidModelResponseError:
             self.reject_output("parse", schema)
             raise
         self.turn_usage[-1] = usage
-        self.event("MODEL_RESPONSE", {"task": task, "call_number": len(self.turn_usage),
-                                      "usage": usage.model_dump()})
+        self.budget.record(usage)
+        return payload, usage
+
+    def _parse_response(self, payload, schema):
         message = payload.get("message")
         if not isinstance(message, dict) or message.get("role") != "assistant" or message.get("tool_calls"):
             self.reject_output("parse", schema)

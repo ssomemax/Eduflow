@@ -146,6 +146,18 @@ async def test_invalid_request_returns_422_without_contacting_model(client, upst
 
 
 # T06 and T07
+@pytest.mark.parametrize("malformed_json", [False, True])
+async def test_chat_validation_never_echoes_input(client, upstream, caplog, malformed_json):
+    marker = "SYNTHETIC_PRIVATE_CHAT_MARKER"
+    if malformed_json:
+        response = await client.post("/chat", content=f'{{"message":{marker}', headers={"Content-Type": "application/json"})
+    else:
+        response = await client.post("/chat", json={"message": {"value": marker}, marker: marker})
+    assert response.status_code == 422
+    assert marker not in response.text and marker not in caplog.text
+    upstream.assert_not_called()
+
+
 @pytest.mark.parametrize(
     ("error_type", "expected_status"),
     [(httpx.ReadTimeout, 504), (httpx.ConnectError, 502)],

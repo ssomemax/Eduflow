@@ -34,6 +34,7 @@ from eduflow.workers.specialist_schemas import (
 from .budget import MODEL_CALL_TIMEOUT_SECONDS, WORKER_DEADLINE_MONOTONIC
 from .completion import CompletionService
 from .lifecycle import finish_on_cancel
+from .model_budget import ReviewReason, ReviewRequired
 from .scheduler_errors import SchedulerError
 from .scheduler_schemas import (
     TERMINAL_TASK_STATUSES,
@@ -45,6 +46,7 @@ from .scheduler_schemas import (
     TaskStatus,
 )
 from .schemas import SafeGraphError, TaskSnapshot, WorkerResult
+from .trace import TASK_TRACE, TaskTrace
 
 if sys.platform == "win32":
     import msvcrt
@@ -72,6 +74,69 @@ def _grading_identity(spec: TaskSpec) -> dict[str, Any]:
             "submission_revision": spec.input.submission_revision,
         }
     return {}
+
+
+def _task_request_id(spec: TaskSpec) -> str:
+    return spec.request_id if spec.request_id is not None else spec.origin_id
+
+
+def _worker_result(
+    spec: TaskSpec, *, output: ChatResponse | GradingOutcome | LessonResult | None = None,
+    error: SafeGraphError | None = None,
+) -> WorkerResult:
+    return WorkerResult(
+        request_id=_task_request_id(spec), task_id=spec.task_id, worker_type=spec.worker_type,
+        status="FAILED" if error is not None else "SUCCEEDED", output=output, error=error,
+        **_grading_identity(spec),
+    )
+
+
+_REVIEW_CODES = frozenset(ReviewReason)
+_WORKER_ERRORS = (
+    (httpx.TimeoutException, "MODEL_SERVICE_FAILED", "The model request timed out"),
+    ((httpx.RequestError, httpx.HTTPStatusError), "MODEL_SERVICE_FAILED", "The model service failed"),
+    (qa.RetrievalError, "RETRIEVAL_FAILED", "Document retrieval failed"),
+    (InvalidModelResponseError, "INVALID_MODEL_OUTPUT", "The model returned invalid output"),
+    ((ValidationError, ValueError, EvidenceAuthorityError), "INVALID_WORKER_RESULT", "Worker result failed validation"),
+)
+
+
+def _incomplete_worker_error(reason: str, *, needs_review: bool = False) -> SafeGraphError:
+    if reason in _REVIEW_CODES:
+        return _safe_task_error(reason, "Worker stopped and requires teacher review")
+    if needs_review:
+        return _safe_task_error("REVIEW_REQUIRED", "Worker requires teacher review")
+    return _safe_task_error("WORKER_FAILED", "Worker output was incomplete")
+
+
+def _worker_exception_error(error: Exception) -> SafeGraphError:
+    if isinstance(error, ReviewRequired):
+        return _incomplete_worker_error(error.reason.value)
+    for errors, code, message in _WORKER_ERRORS:
+        if isinstance(error, errors):
+            return _safe_task_error(code, message)
+    return _safe_task_error("WORKER_FAILED", "Worker execution failed")
+
+
+def _worker_identity_error() -> SafeGraphError:
+    return _safe_task_error("INVALID_WORKER_RESULT", "Worker run ID differs from its task ID")
+
+
+def _validate_grading_outcome(
+    task_id: str, request: GradingRequest, outcome: GradingOutcome,
+) -> SafeGraphError | None:
+    if outcome.run_id != task_id:
+        return _worker_identity_error()
+    if outcome.status != "proposed":
+        return _incomplete_worker_error(outcome.termination_reason, needs_review=outcome.status == "review_required")
+    result = outcome.result
+    if result is None or not result.needs_teacher_review:
+        return _safe_task_error("INVALID_WORKER_RESULT", "Grading result requires teacher review")
+    if (result.submission_id, result.submission_revision, result.rubric_id, result.rubric_version) != (
+        request.submission_id, request.submission_revision, request.rubric.rubric_id, request.rubric.version,
+    ):
+        return _safe_task_error("INVALID_WORKER_RESULT", "Grading result does not match submission")
+    return None
 
 
 def _is_memory_db(db_path: DatabasePath) -> bool:
@@ -164,6 +229,7 @@ class _QueuedEntry:
     completion_context: CompletionContext | None
     done_future: asyncio.Future[ScheduledTaskRecord]
     post_complete: Callable[[ScheduledTaskRecord], Awaitable[None]] | None = None
+    trace: TaskTrace | None = None
 
 
 def _row_to_task_record(row: sqlite3.Row) -> ScheduledTaskRecord:
@@ -197,6 +263,45 @@ def _row_to_audit_event(row: sqlite3.Row) -> TaskAuditEvent:
         to_status=row["to_status"],
         error_code=row["error_code"],
         occurred_at=datetime.fromisoformat(row["occurred_at"]),
+        **{
+            key: row[key]
+            for key in ("model_tag", "prompt_version", "schema_version", "tool_version", "stop_reason")
+            if key in row.keys()
+        },
+    )
+
+
+def read_task_audit_events(conn: sqlite3.Connection, task_id: str) -> list[TaskAuditEvent]:
+    trace_table = conn.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'task_audit_trace'",
+    ).fetchone()
+    if trace_table is None:
+        rows = conn.execute(
+            "SELECT * FROM task_audit_events WHERE task_id = ? ORDER BY audit_id", (task_id,),
+        )
+    else:
+        rows = conn.execute(
+            """SELECT event.*, trace.model_tag, trace.prompt_version, trace.schema_version,
+                      trace.tool_version, trace.stop_reason
+               FROM task_audit_events AS event
+               LEFT JOIN task_audit_trace AS trace USING (audit_id)
+               WHERE event.task_id = ? ORDER BY event.audit_id""",
+            (task_id,),
+        )
+    return [_row_to_audit_event(row) for row in rows]
+
+
+def _record_terminal_trace(
+    conn: sqlite3.Connection, audit_id: int, trace: TaskTrace | None, status: str, error_code: str | None,
+) -> None:
+    trace_fields = trace.fields(trace.stop_reason) if trace is not None else {}
+    stop_reason = error_code or trace_fields.get("stop_reason") or status
+    conn.execute(
+        """INSERT INTO task_audit_trace
+               (audit_id, model_tag, prompt_version, schema_version, tool_version, stop_reason)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (audit_id, trace_fields.get("model_tag"), trace_fields.get("prompt_version"),
+         trace_fields.get("schema_version"), trace_fields.get("tool_version"), stop_reason),
     )
 
 
@@ -858,6 +963,51 @@ class AsyncOrchestrator:
                     conn.rollback()
                 raise
 
+    def _canonical_terminal_result(
+        self, conn: sqlite3.Connection, entry: _QueuedEntry, expected_from: TaskStatus, candidate: WorkerResult,
+    ) -> WorkerResult:
+        context = entry.completion_context
+        if context is None or self.completion is None:
+            return candidate
+        if expected_from == "QUEUED":
+            conn.execute(
+                "UPDATE admitted_completion_tasks SET started = 1 WHERE task_id = ? AND started = 0",
+                (entry.spec.task_id,),
+            )
+        return self.completion.complete_in_transaction(
+            conn, candidate, thread_id=context.thread_id, correlation_id=context.correlation_id,
+        )
+
+    def _persist_terminal_result(
+        self, entry: _QueuedEntry, expected_from: TaskStatus, candidate: WorkerResult, now: str,
+    ) -> ScheduledTaskRecord:
+        spec = entry.spec
+        with closing(self._connect()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            canonical = self._canonical_terminal_result(conn, entry, expected_from, candidate)
+            error_code = canonical.error.code if canonical.error is not None else None
+            error_message = canonical.error.message if canonical.error is not None else None
+            cursor = conn.execute(
+                """UPDATE tasks SET status = ?, completed_at = ?, result_json = ?, error_code = ?, error_message = ?
+                   WHERE task_id = ? AND status = ?""",
+                (
+                    canonical.status, now, canonical.model_dump_json(), error_code, error_message,
+                    spec.task_id, expected_from,
+                ),
+            )
+            if cursor.rowcount != 1:
+                raise SchedulerError("INVALID_TASK_TRANSITION")
+            audit = conn.execute(
+                """INSERT INTO task_audit_events
+                     (task_id, correlation_id, from_status, to_status, error_code, occurred_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (spec.task_id, spec.correlation_id, expected_from, canonical.status, error_code, now),
+            )
+            _record_terminal_trace(conn, audit.lastrowid, entry.trace, canonical.status, error_code)
+            row = conn.execute("SELECT * FROM tasks WHERE task_id = ?", (spec.task_id,)).fetchone()
+            conn.commit()
+            return _row_to_task_record(row)
+
     def _commit_terminal_sync(
         self,
         entry: _QueuedEntry,
@@ -865,287 +1015,103 @@ class AsyncOrchestrator:
         expected_from: TaskStatus,
         worker_result: WorkerResult,
     ) -> ScheduledTaskRecord:
-        spec = entry.spec
         terminal_status = worker_result.status
         if terminal_status not in TERMINAL_TASK_STATUSES:
             raise SchedulerError("INVALID_WORKER_RESULT")
         now = _now_iso()
-        error_code = worker_result.error.code if worker_result.error is not None else None
-        error_message = worker_result.error.message if worker_result.error is not None else None
-
-        def attempt(candidate: WorkerResult) -> ScheduledTaskRecord:
-            c_status = candidate.status
-            c_code = candidate.error.code if candidate.error is not None else None
-            c_msg = candidate.error.message if candidate.error is not None else None
-            with closing(self._connect()) as conn:
-                conn.execute("BEGIN IMMEDIATE")
-                try:
-                    canonical = candidate
-                    if entry.completion_context is not None and self.completion is not None:
-                        if expected_from == "QUEUED":
-                            conn.execute(
-                                "UPDATE admitted_completion_tasks SET started = 1 WHERE task_id = ? AND started = 0",
-                                (spec.task_id,),
-                            )
-                        canonical = self.completion.complete_in_transaction(
-                            conn,
-                            candidate,
-                            thread_id=entry.completion_context.thread_id,
-                            correlation_id=entry.completion_context.correlation_id,
-                        )
-                        c_status = canonical.status
-                        c_code = canonical.error.code if canonical.error is not None else None
-                        c_msg = canonical.error.message if canonical.error is not None else None
-                    cursor = conn.execute(
-                        """
-                        UPDATE tasks
-                        SET status = ?,
-                            completed_at = ?,
-                            result_json = ?,
-                            error_code = ?,
-                            error_message = ?
-                        WHERE task_id = ? AND status = ?
-                        """,
-                        (
-                            c_status,
-                            now,
-                            canonical.model_dump_json(),
-                            c_code,
-                            c_msg,
-                            spec.task_id,
-                            expected_from,
-                        ),
-                    )
-                    if cursor.rowcount != 1:
-                        raise SchedulerError("INVALID_TASK_TRANSITION")
-                    conn.execute(
-                        """
-                        INSERT INTO task_audit_events
-                          (task_id, correlation_id, from_status, to_status, error_code, occurred_at)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                        """,
-                        (spec.task_id, spec.correlation_id, expected_from, c_status, c_code, now),
-                    )
-                    row = conn.execute("SELECT * FROM tasks WHERE task_id = ?", (spec.task_id,)).fetchone()
-                    conn.commit()
-                    return _row_to_task_record(row)
-                except Exception:
-                    if conn.in_transaction:
-                        conn.rollback()
-                    raise
-
         try:
-            return attempt(worker_result)
+            return self._persist_terminal_result(entry, expected_from, worker_result, now)
         except ApprovalServiceError as error:
             if error.code in {"INVALID_WORKER_RESULT", "INVALID_PROPOSAL", "STALE_TARGET"} and terminal_status == "SUCCEEDED":
-                fallback = WorkerResult(
-                    request_id=worker_result.request_id,
-                    task_id=spec.task_id,
-                    worker_type=spec.worker_type,
-                    status="FAILED",
-                    error=_safe_task_error("INVALID_WORKER_RESULT", "Worker result or proposal was not accepted"),
-                    **_grading_identity(spec),
-                )
-                return attempt(fallback)
+                failure = _safe_task_error("INVALID_WORKER_RESULT", "Worker result or proposal was not accepted")
+                fallback = _worker_result(entry.spec, error=failure)
+                return self._persist_terminal_result(entry, expected_from, fallback, now)
             if error.code == "PERSISTENCE_UNAVAILABLE":
                 raise SchedulerError("PERSISTENCE_UNAVAILABLE") from None
             raise SchedulerError("INVALID_WORKER_RESULT") from None
         except sqlite3.Error:
             raise SchedulerError("PERSISTENCE_UNAVAILABLE") from None
 
+    async def _run_qa_worker(self, spec: TaskSpec, worker_input: str) -> WorkerResult:
+        runner = self._qa_runner if self._qa_runner is not None else qa.run_qa
+        answer, usage = await runner(worker_input, retrieve=self.retrieve)
+        return _worker_result(spec, output=ChatResponse(result=answer, usage=usage))
+
+    async def _run_grading_worker(self, spec: TaskSpec, worker_input: GradingRequest) -> WorkerResult:
+        runner = self._grading_runner if self._grading_runner is not None else grading.run_grading
+        outcome = GradingOutcome.model_validate(
+            await runner(worker_input, db_path=self.db_path, run_id=spec.task_id)
+        )
+        assert isinstance(spec.input, GradingRequest)
+        error = _validate_grading_outcome(spec.task_id, spec.input, outcome)
+        if error is not None:
+            return _worker_result(spec, error=error)
+        return _worker_result(spec, output=outcome)
+
+    def _validate_lesson_output(self, request: LessonRequest, outcome: LessonResult) -> None:
+        if request.operation == "ATTAINMENT_COUNT":
+            self._validate_attainment_output(request, outcome)
+        else:
+            self._validate_preparation_output(request, outcome)
+
+    def _validate_attainment_output(self, request: LessonRequest, outcome: LessonResult) -> None:
+        if self.evidence_authority is None or outcome.kind != "attainment_count":
+            raise ValueError("Invalid attainment lesson result")
+        decision = check_evidence(request, self.evidence_authority)
+        if decision.verified is None or outcome.attainment_result != count_met(
+            request.attainment_query, decision.verified,
+        ):
+            raise ValueError("Attainment result mismatch")
+
+    def _validate_preparation_output(self, request: LessonRequest, outcome: LessonResult) -> None:
+        if outcome.kind != "preparation":
+            raise ValueError("Invalid preparation lesson result")
+        risk = None
+        if request.risk_context is not None:
+            if self.evidence_authority is None:
+                raise ValueError("Missing evidence authority")
+            risk = validate_risk_context(request, self.evidence_authority)
+        elif outcome.intervention_message_draft is not None:
+            raise ValueError("Unexpected risk message draft")
+        catalog = _build_citation_catalog(request.context, risk)
+        if any(not set(step.evidence_refs) <= catalog.keys() for step in outcome.completed_steps):
+            raise ValueError("Invalid lesson evidence reference")
+
+    async def _run_lesson_worker(self, spec: TaskSpec, worker_input: LessonRequest) -> WorkerResult:
+        runner = self._lesson_runner if self._lesson_runner is not None else lesson_preparation.run_lesson
+        outcome = LessonResult.model_validate(await runner(
+            worker_input, db_path=self.db_path, run_id=spec.task_id,
+            evidence_authority=self.evidence_authority,
+        ))
+        if outcome.run_id != spec.task_id:
+            return _worker_result(spec, error=_worker_identity_error())
+        if not outcome.complete:
+            error = _incomplete_worker_error(outcome.termination_reason)
+            return _worker_result(spec, error=error)
+        if self.completion is None:
+            assert isinstance(spec.input, LessonRequest)
+            self._validate_lesson_output(spec.input, outcome)
+        return _worker_result(spec, output=outcome)
+
     async def _run_worker_isolated(self, entry: _QueuedEntry, deadline_monotonic: float) -> WorkerResult:
         spec = entry.spec
-        request_id = spec.request_id if spec.request_id is not None else spec.origin_id
-        isolated_input = spec.input if isinstance(spec.input, str) else spec.input.model_copy(deep=True)
+        trace = TaskTrace(
+            spec.task_id, spec.correlation_id, _task_request_id(spec), os.environ.get("EDUFLOW_MODEL"),
+        )
+        entry.trace = trace
+        token_trace = TASK_TRACE.set(trace)
         token_deadline = WORKER_DEADLINE_MONOTONIC.set(deadline_monotonic)
         token_model_cap = MODEL_CALL_TIMEOUT_SECONDS.set(self.config.default_model_timeout_seconds)
         try:
-            if spec.worker_type == "RAG_QA":
-                runner = self._qa_runner if self._qa_runner is not None else qa.run_qa
-                answer, usage = await runner(isolated_input, retrieve=self.retrieve)
-                output = ChatResponse(result=answer, usage=usage)
-                return WorkerResult(
-                    request_id=request_id,
-                    task_id=spec.task_id,
-                    worker_type="RAG_QA",
-                    status="SUCCEEDED",
-                    output=output,
-                )
-
-            if spec.worker_type == "ASSIGNMENT_GRADING":
-                runner = self._grading_runner if self._grading_runner is not None else grading.run_grading
-                outcome = GradingOutcome.model_validate(
-                    await runner(isolated_input, db_path=self.db_path, run_id=spec.task_id)
-                )
-                if outcome.run_id != spec.task_id:
-                    return WorkerResult(
-                        request_id=request_id,
-                        task_id=spec.task_id,
-                        worker_type="ASSIGNMENT_GRADING",
-                        status="FAILED",
-                        error=_safe_task_error("INVALID_WORKER_RESULT", "Worker run ID differs from its task ID"),
-                        **_grading_identity(spec),
-                    )
-                if outcome.status != "proposed":
-                    return WorkerResult(
-                        request_id=request_id,
-                        task_id=spec.task_id,
-                        worker_type="ASSIGNMENT_GRADING",
-                        status="FAILED",
-                        error=_safe_task_error("WORKER_FAILED", "Worker output was incomplete"),
-                        **_grading_identity(spec),
-                    )
-                if outcome.result is None or not outcome.result.needs_teacher_review:
-                    return WorkerResult(
-                        request_id=request_id,
-                        task_id=spec.task_id,
-                        worker_type="ASSIGNMENT_GRADING",
-                        status="FAILED",
-                        error=_safe_task_error("INVALID_WORKER_RESULT", "Grading result requires teacher review"),
-                        **_grading_identity(spec),
-                    )
-                assert isinstance(spec.input, GradingRequest)
-                if (
-                    outcome.result.submission_id,
-                    outcome.result.submission_revision,
-                    outcome.result.rubric_id,
-                    outcome.result.rubric_version,
-                ) != (
-                    spec.input.submission_id,
-                    spec.input.submission_revision,
-                    spec.input.rubric.rubric_id,
-                    spec.input.rubric.version,
-                ):
-                    return WorkerResult(
-                        request_id=request_id,
-                        task_id=spec.task_id,
-                        worker_type="ASSIGNMENT_GRADING",
-                        status="FAILED",
-                        error=_safe_task_error("INVALID_WORKER_RESULT", "Grading result does not match submission"),
-                        **_grading_identity(spec),
-                    )
-                return WorkerResult(
-                    request_id=request_id,
-                    task_id=spec.task_id,
-                    worker_type="ASSIGNMENT_GRADING",
-                    status="SUCCEEDED",
-                    output=outcome,
-                    **_grading_identity(spec),
-                )
-
-            runner = self._lesson_runner if self._lesson_runner is not None else lesson_preparation.run_lesson
-            outcome = LessonResult.model_validate(
-                await runner(
-                    isolated_input,
-                    db_path=self.db_path,
-                    run_id=spec.task_id,
-                    evidence_authority=self.evidence_authority,
-                )
-            )
-            if outcome.run_id != spec.task_id:
-                return WorkerResult(
-                    request_id=request_id,
-                    task_id=spec.task_id,
-                    worker_type="LESSON_PREPARATION",
-                    status="FAILED",
-                    error=_safe_task_error("INVALID_WORKER_RESULT", "Worker run ID differs from its task ID"),
-                )
-            if not outcome.complete:
-                return WorkerResult(
-                    request_id=request_id,
-                    task_id=spec.task_id,
-                    worker_type="LESSON_PREPARATION",
-                    status="FAILED",
-                    error=_safe_task_error("WORKER_FAILED", "Worker output was incomplete"),
-                )
-            assert isinstance(spec.input, LessonRequest)
-            if self.completion is None:
-                # Validate lesson semantics directly when CompletionService is not bound.
-                if spec.input.operation == "ATTAINMENT_COUNT":
-                    if self.evidence_authority is None or outcome.kind != "attainment_count":
-                        raise ValueError("Invalid attainment lesson result")
-                    decision = check_evidence(spec.input, self.evidence_authority)
-                    if decision.verified is None or outcome.attainment_result != count_met(
-                        spec.input.attainment_query, decision.verified,
-                    ):
-                        raise ValueError("Attainment result mismatch")
-                else:
-                    if outcome.kind != "preparation":
-                        raise ValueError("Invalid preparation lesson result")
-                    risk = None
-                    if spec.input.risk_context is not None:
-                        if self.evidence_authority is None:
-                            raise ValueError("Missing evidence authority")
-                        risk = validate_risk_context(spec.input, self.evidence_authority)
-                    elif outcome.intervention_message_draft is not None:
-                        raise ValueError("Unexpected risk message draft")
-                    catalog = _build_citation_catalog(spec.input.context, risk)
-                    if any(not set(step.evidence_refs) <= catalog.keys() for step in outcome.completed_steps):
-                        raise ValueError("Invalid lesson evidence reference")
-            return WorkerResult(
-                request_id=request_id,
-                task_id=spec.task_id,
-                worker_type="LESSON_PREPARATION",
-                status="SUCCEEDED",
-                output=outcome,
-            )
-        except httpx.TimeoutException:
-            return WorkerResult(
-                request_id=request_id,
-                task_id=spec.task_id,
-                worker_type=spec.worker_type,
-                status="FAILED",
-                error=_safe_task_error("MODEL_SERVICE_FAILED", "The model request timed out"),
-                **_grading_identity(spec),
-            )
-        except (httpx.RequestError, httpx.HTTPStatusError):
-            return WorkerResult(
-                request_id=request_id,
-                task_id=spec.task_id,
-                worker_type=spec.worker_type,
-                status="FAILED",
-                error=_safe_task_error("MODEL_SERVICE_FAILED", "The model service failed"),
-                **_grading_identity(spec),
-            )
-        except qa.RetrievalError:
-            return WorkerResult(
-                request_id=request_id,
-                task_id=spec.task_id,
-                worker_type=spec.worker_type,
-                status="FAILED",
-                error=_safe_task_error("RETRIEVAL_FAILED", "Document retrieval failed"),
-                **_grading_identity(spec),
-            )
-        except InvalidModelResponseError:
-            return WorkerResult(
-                request_id=request_id,
-                task_id=spec.task_id,
-                worker_type=spec.worker_type,
-                status="FAILED",
-                error=_safe_task_error("INVALID_MODEL_OUTPUT", "The model returned invalid output"),
-                **_grading_identity(spec),
-            )
-        except (ValidationError, ValueError, EvidenceAuthorityError):
-            return WorkerResult(
-                request_id=request_id,
-                task_id=spec.task_id,
-                worker_type=spec.worker_type,
-                status="FAILED",
-                error=_safe_task_error("INVALID_WORKER_RESULT", "Worker result failed validation"),
-                **_grading_identity(spec),
-            )
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            return WorkerResult(
-                request_id=request_id,
-                task_id=spec.task_id,
-                worker_type=spec.worker_type,
-                status="FAILED",
-                error=_safe_task_error("WORKER_FAILED", "Worker execution failed"),
-                **_grading_identity(spec),
-            )
+            if isinstance(spec.input, str):
+                return await self._run_qa_worker(spec, spec.input)
+            if isinstance(spec.input, GradingRequest):
+                return await self._run_grading_worker(spec, spec.input.model_copy(deep=True))
+            return await self._run_lesson_worker(spec, spec.input.model_copy(deep=True))
+        except Exception as error:
+            return _worker_result(spec, error=_worker_exception_error(error))
         finally:
+            TASK_TRACE.reset(token_trace)
             WORKER_DEADLINE_MONOTONIC.reset(token_deadline)
             MODEL_CALL_TIMEOUT_SECONDS.reset(token_model_cap)
 
@@ -1292,13 +1258,9 @@ class AsyncOrchestrator:
     def get_audit_events(self, task_id: str) -> list[TaskAuditEvent]:
         try:
             with closing(self._connect()) as conn:
-                rows = conn.execute(
-                    "SELECT * FROM task_audit_events WHERE task_id = ? ORDER BY audit_id",
-                    (task_id,),
-                ).fetchall()
+                return read_task_audit_events(conn, task_id)
         except sqlite3.Error:
             raise SchedulerError("PERSISTENCE_UNAVAILABLE") from None
-        return [_row_to_audit_event(row) for row in rows]
 
     def transition_task(
         self,

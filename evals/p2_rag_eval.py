@@ -171,7 +171,8 @@ async def evaluate_rag(*, mode: str, freeze_path: Path | None = None) -> dict:
 
         async def live_post(self_client, url, **kwargs):
             if str(url) == provider_url and isinstance(kwargs.get("json"), dict):
-                kwargs["json"].update(think=False, options={"temperature": 0, "seed": 42})
+                kwargs["json"]["think"] = False
+                kwargs["json"].setdefault("options", {}).update(temperature=0, seed=42)
             return await original_post(self_client, url, **kwargs)
 
         os.environ.setdefault("EDUFLOW_MODEL", "qwen3.5:9b")
@@ -194,50 +195,30 @@ async def evaluate_rag(*, mode: str, freeze_path: Path | None = None) -> dict:
         timeouts = 0
         infra_failures = 0
         answered_with_citation = 0
+        invalid_answer_citations = 0
 
         with patch_ctx:
             for c in cases:
                 t0 = perf_counter()
-                retrieved_hits = retrieve_top3(c["query"])
-                returned_ids = [h.chunk_id for h in retrieved_hits]
-                allowed_chunk_ids = {
-                    h.chunk_id for h in retrieved_hits
-                    if h.approved_evidence and h.chunk_id.startswith(f"{h.document_id}@{h.document_version}/")
-                    and (h.chunk_id, h.document_id, h.document_version) in valid_corpus_chunks
-                    and h.document_id in manifest_docs
-                }
-                gold = set(c["gold_chunk_ids"])
-                if gold:
-                    matched = gold & set(returned_ids)
-                    r = len(matched) / len(gold)
-                    recalls.append(r)
-                    hits += int(bool(matched))
-                else:
-                    unans_total += 1
+                retrieved_hits = []
 
+                def observe_retrieval(query: str):
+                    results = retrieve_top3(query)
+                    retrieved_hits.extend(results)
+                    return results
+
+                gold = set(c["gold_chunk_ids"])
                 observed_disp = None
                 error_code = None
                 answer_text = ""
                 citations: list[str] = []
                 citations_ok = True
                 try:
-                    ans, usage = await qa.run_qa(c["query"], retrieve=retrieve_top3)
+                    ans, _ = await qa.run_qa(c["query"], retrieve=observe_retrieval)
                     answer_text = ans.answer
                     citations = CIT_RE.findall(" ".join([ans.answer, *ans.key_points]))
                     is_abstained = ans.needs_teacher_review and "not found" in ans.answer.lower() and not citations
                     observed_disp = "INSUFFICIENT_EVIDENCE" if is_abstained else "ANSWERED"
-                    if observed_disp == "ANSWERED":
-                        if not citations:
-                            citations_ok = False
-                        else:
-                            cit_total += len(citations)
-                            valid_count = sum(1 for cid in citations if cid in allowed_chunk_ids)
-                            cit_valid += valid_count
-                            citations_ok = valid_count == len(citations)
-                            if citations_ok and gold:
-                                answered_with_citation += 1
-                    elif not gold and citations:
-                        citations_ok = False
                 except qa.InvalidModelResponseError:
                     observed_disp = "ERROR"
                     error_code = "INVALID_MODEL_OUTPUT"
@@ -259,8 +240,28 @@ async def evaluate_rag(*, mode: str, freeze_path: Path | None = None) -> dict:
                     infra_failures += 1
                     citations_ok = False
 
-                if not gold and observed_disp == "INSUFFICIENT_EVIDENCE" and error_code is None:
-                    unans_correct += 1
+                returned_ids = list(dict.fromkeys(hit.chunk_id for hit in retrieved_hits))
+                if gold:
+                    matched = gold.intersection(returned_ids[:3])
+                    recalls.append(len(matched) / len(gold))
+                    hits += int(bool(matched))
+                else:
+                    unans_total += 1
+                    unans_correct += int(observed_disp == "INSUFFICIENT_EVIDENCE")
+
+                if observed_disp == "ANSWERED":
+                    allowed_chunk_ids = {
+                        h.chunk_id for h in retrieved_hits
+                        if h.approved_evidence and h.chunk_id.startswith(f"{h.document_id}@{h.document_version}/")
+                        and (h.chunk_id, h.document_id, h.document_version) in valid_corpus_chunks
+                        and h.document_id in manifest_docs
+                    }
+                    valid_count = sum(cid in allowed_chunk_ids for cid in citations)
+                    cit_total += len(citations)
+                    cit_valid += valid_count
+                    citations_ok = bool(citations) and valid_count == len(citations)
+                    invalid_answer_citations += int(not citations_ok)
+                    answered_with_citation += int(citations_ok and bool(gold))
 
                 elapsed_ms = round((perf_counter() - t0) * 1000.0, 2)
                 rows.append({
@@ -283,14 +284,15 @@ async def evaluate_rag(*, mode: str, freeze_path: Path | None = None) -> dict:
         mean_recall = sum(recalls) / len(recalls)
         abstention_rate = unans_correct / unans_total
         citation_rate = (cit_valid / cit_total) if (cit_total > 0 and answered_with_citation > 0) else 0.0
+        citation_gate_passed = citation_rate == 1.0 and invalid_answer_citations == 0
         if mode == "mock":
             status = "MOCK_HARNESS_CHECK" if (
-                error_code_sum := invalid_model_outputs + transport_failures + timeouts + infra_failures
-            ) == 0 and abstention_rate >= 0.90 and citation_rate == 1.0 else "FAIL"
+                invalid_model_outputs + transport_failures + timeouts + infra_failures
+            ) == 0 and abstention_rate >= 0.90 and citation_gate_passed else "FAIL"
         else:
             status = (
                 "PASS"
-                if (mean_recall >= 0.90 and abstention_rate >= 0.90 and citation_rate == 1.0 and answered_with_citation > 0)
+                if mean_recall >= 0.90 and abstention_rate >= 0.90 and citation_gate_passed
                 else "FAIL"
             )
         return {
@@ -312,6 +314,8 @@ async def evaluate_rag(*, mode: str, freeze_path: Path | None = None) -> dict:
                 "citation_occurrences": cit_total,
                 "valid_citation_occurrences": cit_valid,
                 "citation_validity_rate": round(citation_rate, 6),
+                "citation_gate_passed": citation_gate_passed,
+                "invalid_answer_citations": invalid_answer_citations,
                 "answered_with_valid_citation": answered_with_citation,
                 "error_buckets": {
                     "invalid_model_output": invalid_model_outputs,

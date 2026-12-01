@@ -131,12 +131,13 @@ async def test_repeat_without_evidence_requires_review(turns, caplog):
     assert summary(caplog)["tool_execution_count"] == 1
 
 
-async def test_nonconsecutive_reuse_is_permitted(turns, caplog):
+async def test_nonconsecutive_reuse_requires_review(turns, caplog):
     turns.side_effect = [reply([tool("ZZ1001")]), reply([tool("ZZ1002")]),
                          reply([tool("ZZ1001")]), reply()]
     answer, _ = await qa.run_qa("Question")
-    assert not answer.needs_teacher_review
-    assert summary(caplog)["tool_execution_count"] == 3
+    assert answer.needs_teacher_review
+    assert summary(caplog)["tool_execution_count"] == 2
+    assert turns.call_count == 3
 
 
 async def test_repeat_detected_in_multitool_previous_batch(turns, monkeypatch):

@@ -3,6 +3,8 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from eduflow.orchestration.trace import TASK_TRACE
+
 from .approval_domain import APPROVAL_DOMAIN_SCHEMA
 from .approval_schema import APPROVAL_SCHEMA
 from .completion_schema import COMPLETION_SCHEMA
@@ -225,6 +227,12 @@ def start_worker_run(
 
 
 def _insert_worker_event(connection, run_id: str, kind: str, payload: object) -> None:
+    trace = TASK_TRACE.get()
+    if trace is not None and trace.task_id == run_id and isinstance(payload, dict):
+        stop_reason = payload.get("reason") if kind in {"TERMINATED", "REPLAN_REJECTED"} else None
+        if kind == "TERMINATED":
+            trace.stop_reason = stop_reason
+        payload = {**payload, **trace.fields(stop_reason)}
     next_number = connection.execute(
         "SELECT COALESCE(MAX(event_number), 0) + 1 FROM worker_events WHERE run_id = ?",
         (run_id,),

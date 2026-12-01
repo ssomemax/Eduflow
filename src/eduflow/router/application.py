@@ -21,12 +21,11 @@ from eduflow.approval.errors import ApprovalServiceError
 from eduflow.approval.schemas import Identifier, MessageTarget
 from eduflow.orchestration.completion import CompletionService
 from eduflow.orchestration.review import ReviewWorkflow
-from eduflow.orchestration.scheduler import AsyncOrchestrator, CompletionContext
+from eduflow.orchestration.scheduler import AsyncOrchestrator, CompletionContext, read_task_audit_events
 from eduflow.orchestration.scheduler_errors import SchedulerError
 from eduflow.orchestration.scheduler_schemas import (
     ScheduledTaskRecord,
     SchedulerConfig,
-    TaskAuditEvent,
     TaskSpec,
 )
 from eduflow.orchestration.schemas import TaskSnapshot, WorkerResult
@@ -335,22 +334,7 @@ def _read_task_inspection(conn: sqlite3.Connection, task_id: str) -> TaskInspect
     row = conn.execute("SELECT * FROM tasks WHERE task_id = ?", (task_id,)).fetchone()
     if row is None:
         raise RouterError("NOT_FOUND")
-    audit_rows = conn.execute(
-        "SELECT * FROM task_audit_events WHERE task_id = ? ORDER BY audit_id",
-        (task_id,),
-    ).fetchall()
-    audit_events = [
-        TaskAuditEvent(
-            audit_id=item["audit_id"],
-            task_id=item["task_id"],
-            correlation_id=item["correlation_id"],
-            from_status=item["from_status"],
-            to_status=item["to_status"],
-            error_code=item["error_code"],
-            occurred_at=datetime.fromisoformat(item["occurred_at"]),
-        )
-        for item in audit_rows
-    ]
+    audit_events = read_task_audit_events(conn, task_id)
     result = WorkerResult.model_validate_json(row["result_json"]) if row["result_json"] else None
     return TaskInspectionResponse(
         task_id=row["task_id"],

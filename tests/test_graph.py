@@ -262,7 +262,12 @@ async def test_graph_preserves_real_grading_ledger_and_proposal_boundaries(tmp_p
         refs=[next(iter(item["submission_evidence"]))]
         if "draft" in data:
             answer={"passed":True,"issues":[],"evidence_refs":refs,
-                    "suggested_corrections":[],"reflection_summary":"Synthetic rubric check passed."}
+                    "suggested_corrections":[],"reflection_summary":"Synthetic rubric check passed.",
+                    "criterion_judgments":[
+                        {"criterion_id": criterion["criterion_id"], "score": criterion["maximum"],
+                         "evidence": {"kind": "observed", "refs": refs}, "deductions": []}
+                        for criterion in rubric["criteria"]
+                    ]}
         else:
             answer={
                 "submission_id":item["submission_id"],"submission_revision":item["submission_revision"],

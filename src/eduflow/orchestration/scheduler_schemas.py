@@ -127,3 +127,8 @@ class TaskAuditEvent(SchedulerRecord):
     to_status: TaskStatus
     error_code: str | None = None
     occurred_at: UtcTimestamp
+    model_tag: str | None = None
+    prompt_version: str | None = None
+    schema_version: str | None = None
+    tool_version: str | None = None
+    stop_reason: str | None = None

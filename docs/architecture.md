@@ -55,6 +55,14 @@ On orderly shutdown, close admission and stop dispatch. Mark queued tasks `FAILE
 
 SQLite retains committed task metadata, transition history, results, and approval effects. The queue and live invocation handles are lost on restart. Before opening admission, reconcile every persisted `QUEUED` or `RUNNING` task to `FAILED` with `PROCESS_INTERRUPTED`, recording the result and transition together. If reconciliation cannot commit, keep intake closed. P2 has no automatic replay of tasks or approved actions. An explicit retry of a previously admitted task requires a new request or event identity. An explicit retry of approved execution uses the original action ID and checks for an already committed effect.
 
+## Model budgets and audit retention
+
+QA, Grading, and Lesson Prep share model limits. The default context and output limits are 4,096 and 2,048 tokens per call, configurable with `EDUFLOW_MODEL_CONTEXT_TOKENS` and `EDUFLOW_MODEL_OUTPUT_TOKENS`. Each run defaults to 49,152 total tokens under `EDUFLOW_RUN_TOKEN_BUDGET`. Before a call, the worker requires room for the full context and output allowances. It then charges Ollama's reported usage, substituting the corresponding allowance for each missing count. Set `EDUFLOW_RUN_COST_LIMIT_MICROS` with `EDUFLOW_INPUT_COST_MICROS_PER_TOKEN` and `EDUFLOW_OUTPUT_COST_MICROS_PER_TOKEN` to enforce a run cost ceiling in the configured microunits. Budget exhaustion stops the run and creates no approval or effect.
+
+Scheduled model usage and QA tool events carry task and correlation IDs, version stamps, and a stop reason when available. Terminal scheduler transitions persist the last applicable versions and stopping reason alongside the immutable SQLite audit record. Earlier transitions and older history may lack version stamps.
+
+The configured SQLite database retains task inputs, outputs, specialist snapshots, and approval evidence for local inspection and replay analysis. These records can contain full synthetic submission or lesson content and persist until the operator manages or removes the database and its backups. Operational usage logs carry filtered metadata and omit request bodies, model text, and tool arguments. Legacy `/chat` request validation returns a generic error without echoing submitted values.
+
 ## Approval boundary
 
 FastAPI and the CLI use a configured demo reviewer token. The interface verifies the credential and establishes a reviewer principal from trusted configuration. The Approval Service checks that principal before it accepts a decision or executes an action. A reviewer ID supplied in the payload grants no authority. Keep the token out of persisted decisions, logs, and fixtures.

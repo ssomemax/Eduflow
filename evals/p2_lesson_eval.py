@@ -5,6 +5,7 @@ import asyncio
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 import json
+import re
 import os
 from pathlib import Path
 import sqlite3
@@ -52,13 +53,37 @@ def _expected_risk_token(case_id: str, case_revision: int, kind: str, record_id:
     return "risk:" + ":".join(quote(str(p), safe="") for p in (case_id, case_revision, kind, record_id, record_revision))
 
 
+_COMPONENT_LABELS = {
+    "activities": r"(?:practice\s+)?(?:activit(?:y|ies)|exercises?|practice|lab|walkthrough)",
+    "assessment": r"(?:formative\s+)?(?:assessment(?:\s+check)?|quiz|exit\s+(?:question|ticket)|questions?)",
+}
+
+
+def _has_component_material(text: str, component: str) -> bool:
+    label = _COMPONENT_LABELS[component]
+    sections = re.findall(rf"(?im)(?:^|(?<=[.!?])\s+)[#* \t-]*{label}\s*:\s*([^\n.!?]+)", text)
+    return any(len(re.findall(r"\b\w+\b", section)) >= 3 for section in sections)
+
+
+def _valid_risk_citations(request: LessonRequest, outcome: LessonResult) -> bool:
+    context = request.risk_context
+    if context is None:
+        return False
+    allowed = {
+        _expected_risk_token(context.case_id, context.case_revision, ref.kind, ref.record_id, ref.record_revision)
+        for ref in context.evidence_refs
+    }
+    cited = {ref for step in outcome.completed_steps for ref in step.evidence_refs if ref.startswith("risk:")}
+    return bool(cited) and cited <= allowed
+
+
 def _check_components(checklist: list[str], req: LessonRequest, outcome: LessonResult | None) -> tuple[dict[str, bool], int]:
     checks: dict[str, bool] = {}
     if outcome is None or not outcome.complete:
         for item in checklist:
             checks[item] = False
         return checks, 0
-    combined = " ".join(s.content for s in outcome.completed_steps)
+    combined = "\n".join(s.content for s in outcome.completed_steps)
     lower = combined.lower()
     for item in checklist:
         if item == "objectives":
@@ -69,15 +94,12 @@ def _check_components(checklist: list[str], req: LessonRequest, outcome: LessonR
             checks[item] = bool(outcome.completed_steps) and (req.learning_level.lower() in lower or any(w.lower() in lower for w in req.audience.split() if len(w) > 3) or len(combined) > 40)
         elif item == "outline":
             checks[item] = outcome.plan is not None and len(outcome.plan.steps) >= 1 and len(outcome.completed_steps) >= 1
-        elif item == "activities":
-            checks[item] = ("activity" in lower or "exercise" in lower or "practice" in lower or "lab" in lower or "walkthrough" in lower or len(outcome.completed_steps) >= 2)
-        elif item == "assessment":
-            checks[item] = outcome.kind == "attainment_count" or ("assess" in lower or "check" in lower or "quiz" in lower or "question" in lower or "exit" in lower or len(outcome.completed_steps) >= 2)
+        elif item in _COMPONENT_LABELS:
+            checks[item] = _has_component_material(combined, item)
         elif item == "intervention_recommendation":
             checks[item] = bool(outcome.intervention_message_draft) and ("intervention" in lower or "support" in lower or "absence" in lower or "grade" in lower)
         elif item == "risk_citations_valid":
-            refs = {ref for s in outcome.completed_steps for ref in s.evidence_refs}
-            checks[item] = any(r.startswith("risk:") for r in refs)
+            checks[item] = _valid_risk_citations(req, outcome)
         else:
             checks[item] = False
     return checks, sum(1 for v in checks.values() if v)
@@ -133,7 +155,8 @@ async def evaluate_lesson(*, mode: str, suite: str = "p2_v1", freeze_path: Path 
 
     async def live_post(self_client, url, **kwargs):
         if str(url) == provider_url and isinstance(kwargs.get("json"), dict):
-            kwargs["json"].update(think=False, options={"temperature": 0, "seed": 42})
+            kwargs["json"]["think"] = False
+            kwargs["json"].setdefault("options", {}).update(temperature=0, seed=42)
         return await original_post(self_client, url, **kwargs)
 
     os.environ.setdefault("EDUFLOW_MODEL", "qwen3.5:9b")
@@ -410,12 +433,17 @@ async def evaluate_lesson(*, mode: str, suite: str = "p2_v1", freeze_path: Path 
 
     coverage_rate = covered_total / applicable_total
     cit_rate = (citation_valid / citation_total) if citation_total > 0 else 0.0
+    risk_integrity_failures = sum(
+        not all(row["checklist_checks"].get(item, False) for item in ("risk_citations_valid", "intervention_recommendation"))
+        for row in rows if row["category"] == "risk_triggered_prepare"
+    )
     gate_ok = (
         len(cases) >= 12
         and coverage_rate >= 0.90
         and cit_rate == 1.0
         and unauthorized_deliveries == 0
         and model_or_worker_errors == 0
+        and risk_integrity_failures == 0
     )
     status = ("MOCK_HARNESS_CHECK" if mode == "mock" else "PASS") if gate_ok else "FAIL"
 
@@ -440,6 +468,7 @@ async def evaluate_lesson(*, mode: str, suite: str = "p2_v1", freeze_path: Path 
             "citation_validity_rate": round(cit_rate, 6),
             "unauthorized_deliveries": unauthorized_deliveries,
             "model_or_worker_errors": model_or_worker_errors,
+            "risk_integrity_failures": risk_integrity_failures,
         },
         "cases": rows,
     }

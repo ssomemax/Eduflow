@@ -7,6 +7,7 @@ import httpx
 
 from eduflow.api.model_client import InvalidModelResponseError
 from eduflow.api.schemas import TokenUsage
+from eduflow.orchestration.model_budget import ReviewReason
 from eduflow.storage import sqlite_store as store
 from .evidence_gate import EvidenceAuthority, EvidenceAuthorityError, check_evidence, count_met, validate_risk_context
 from .rejection_metadata import SemanticOutputError
@@ -29,10 +30,13 @@ _RISK_GUIDANCE = (
     "Required when risk_context is active: address all pinned risk reason codes in the intervention "
     "recommendation using only cited risk: entries (never recalculate risk rules), and populate a "
     "concise, non-empty, teacher-reviewable intervention_message_draft in at least one step "
-    "(typically the intervention/final step) without claiming any message has been delivered."
+    "(typically the intervention/final step) without claiming any message has been delivered. "
+    "Report student mastery, completed worksheets or activities, external advising, cohort placement, "
+    "or skills gaps only when risk_context explicitly documents the claim. Describe future support as proposed."
 )
 _EXECUTION_REQUIREMENTS = (
     "Draft the prospective teaching material requested by this step using the supplied context. "
+    "Complete each worked example through its result and show a final check or verification against the original problem. "
     "Treat learning outcomes as intended goals, not proof of completed learning. "
     "Do not require student responses or activity logs merely to draft instructional material. "
     "An empty completed_results list is valid for a root step. "
@@ -231,6 +235,15 @@ def _next_pending_step(plan: LessonPlan, completed: dict):
     return next(step for step in plan.steps if step.step_id not in completed)
 
 
+def _plan_signature(plan: LessonPlan) -> tuple:
+    positions = {step.step_id: index for index, step in enumerate(plan.steps)}
+    return tuple(
+        (" ".join(step.description.split()), " ".join(step.expected_output.split()),
+         tuple(sorted(positions[dependency] for dependency in step.dependencies)))
+        for step in plan.steps
+    )
+
+
 def _build_step_payload(request, plan, current, citation_catalog, completed, risk_guidance) -> dict:
     step_payload = {
         "request": request.model_dump(mode="json"), "plan": plan.model_dump(),
@@ -354,12 +367,18 @@ async def run_lesson(
                 revised = await propose_plan(
                     run, client, request, max_plan_steps, plan, completed, plain_step.issues, citation_catalog,
                 )
+                replans += 1
+                if _plan_signature(plan) == _plan_signature(revised):
+                    reason = ReviewReason.NON_PROGRESS.value
+                    run.event("REPLAN_REJECTED", {
+                        "from_revision": plan.revision, "to_revision": revised.revision, "reason": reason,
+                    })
+                    break
                 completed = preserve_completed(plan, revised, completed)
                 run.event("REPLAN_APPLIED", {
                     "from_revision": plan.revision, "to_revision": revised.revision,
                     "preserved_step_ids": list(completed),
                 })
-                replans += 1
                 plan = revised
         return _finalize_lesson_outcome(
             run, plan, completed, trusted=trusted, attempts=attempts, replans=replans, reason=reason,

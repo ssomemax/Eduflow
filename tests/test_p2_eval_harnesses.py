@@ -1,5 +1,7 @@
 """Unit tests verifying P2 frozen manifests, fail-closed tamper checks, dataset invariants, and mock runners."""
 
+from collections import Counter
+from datetime import UTC, datetime
 import json
 from pathlib import Path
 import shutil
@@ -9,9 +11,11 @@ import httpx
 import pytest
 
 from eduflow.approval.schemas import MessageTarget
+from eduflow.api.schemas import TeachingAnswer, TokenUsage
 from eduflow.retrieval.corpus import chunk_document, load_corpus
+from eduflow.retrieval.index import RetrievalHit
 from eduflow.triggers.risk_sources import LessonContextTemplate
-from eduflow.workers.specialist_schemas import GradingRequest, LessonRequest
+from eduflow.workers.specialist_schemas import GradingRequest, LessonRequest, LessonResult, RiskPreparationContext
 
 ROOT = Path(__file__).resolve().parents[1]
 EVALS_DIR = ROOT / "evals"
@@ -23,6 +27,122 @@ import p2_grading_eval  # noqa: E402
 import p2_lesson_eval  # noqa: E402
 import p2_rag_eval  # noqa: E402
 import p2_routing_eval  # noqa: E402
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing_citation", [True, False], ids=["citationless-answer", "actual-invocation"])
+async def test_rag_scores_every_answer_against_actual_retrieval(monkeypatch, missing_citation):
+    cases = json.loads((ROOT / p2_rag_eval.CASE_FILE).read_text(encoding="utf-8"))["cases"]
+    gold = {case["query"]: case["gold_chunk_ids"] for case in cases}
+    answerable = next(query for query, ids in gold.items() if ids)
+    retrieval_calls = Counter()
+
+    def synthetic_retrieval(query, **kwargs):
+        retrieval_calls[query] += 1
+        hits = []
+        for identifier in gold[query]:
+            document, versioned_passage = identifier.split("@", 1)
+            version, _ = versioned_passage.split("/", 1)
+            hits.append(RetrievalHit(document, version, identifier, "synthetic", "Synthetic source", 1.0, True))
+        return hits
+
+    async def mock_qa(query, *, retrieve):
+        hits = retrieve(query)
+        answer = "Not Found"
+        if hits:
+            answer = "Synthetic answer"
+            if not missing_citation or query != answerable:
+                answer += f" [source:{hits[0].chunk_id}]"
+        return (
+            TeachingAnswer(answer=answer, key_points=[answer], needs_teacher_review=not hits),
+            TokenUsage(input_tokens=1, output_tokens=1),
+        )
+
+    monkeypatch.setattr(p2_rag_eval, "retrieve_documents", synthetic_retrieval)
+    monkeypatch.setattr(p2_rag_eval.qa, "run_qa", mock_qa)
+    report = await p2_rag_eval.evaluate_rag(mode="mock")
+    assert report["status"] == ("FAIL" if missing_citation else "MOCK_HARNESS_CHECK")
+    assert retrieval_calls == Counter({query: 1 for query in gold})
+    if missing_citation:
+        assert report["metrics"]["invalid_answer_citations"] == 1
+
+
+def make_scored_lesson(contents, refs=(), draft=None):
+    ids = [f"S{index}" for index in range(len(contents))]
+    return LessonResult.model_validate({
+        "run_id": "synthetic", "complete": True, "needs_teacher_review": False,
+        "termination_reason": "COMPLETE", "step_attempts": len(contents), "replans": 0,
+        "usage": {"input_tokens": 1, "output_tokens": 1},
+        "intervention_message_draft": draft,
+        "plan": {"plan_id": "plan", "revision": 1, "steps": [
+            {"step_id": ident, "description": "Example", "expected_output": "Material", "dependencies": []}
+            for ident in ids
+        ]},
+        "completed_steps": [
+            {"step_id": ident, "plan_revision": 1, "status": "succeeded", "content": content,
+             "evidence_refs": list(refs), "issues": []}
+            for ident, content in zip(ids, contents, strict=True)
+        ],
+    })
+
+
+def lesson_request_fixture():
+    cases = json.loads((ROOT / "data/synthetic/p2_v2/lesson_cases.json").read_text(encoding="utf-8"))
+    return LessonRequest.model_validate(cases["cases"][0]["request"])
+
+
+@pytest.mark.parametrize(
+    ("material", "expected"),
+    [
+        (["Introduce the concept.", "Summarize the concept."], False),
+        (["Activity: .", "Assessment: ."], False),
+        (["Activity: Sort the worked examples into two groups.",
+          "Assessment: Explain why an example belongs to its group."], True),
+    ],
+)
+def test_lesson_components_require_content_instead_of_step_count(material, expected):
+    checks, covered = p2_lesson_eval._check_components(
+        ["activities", "assessment"], lesson_request_fixture(), make_scored_lesson(material),
+    )
+    assert checks == {"activities": expected, "assessment": expected}
+    assert covered == (2 if expected else 0)
+
+
+def test_lesson_only_counts_risk_references_from_the_invocation():
+    req = lesson_request_fixture()
+    ctx = RiskPreparationContext(
+        case_id="case", case_revision=2, student_id="student", course_id=req.course_id,
+        origin_event_id="event", enrollment_evidence_revision=2, policy_version="v1",
+        cutoff_at=datetime(2026, 1, 1, tzinfo=UTC), reason_codes=["DECLINING_GRADES"],
+        evidence_refs=[{"kind": "grade", "record_id": "record", "record_revision": 1, "source_id": "assessment"}],
+        evidence_summary="Synthetic reason",
+    )
+    request = req.model_copy(update={"risk_context": ctx})
+    valid = "risk:case:2:grade:record:1"
+    stale = "risk:case:1:grade:record:1"
+    for refs, expected in (([valid, stale], False), ([valid], True)):
+        checks, _ = p2_lesson_eval._check_components(
+            ["risk_citations_valid"], request, make_scored_lesson(["Intervention recommendation: meet the instructor."], refs, draft="Check-in."),
+        )
+        assert checks["risk_citations_valid"] is expected
+
+
+@pytest.mark.asyncio
+async def test_lesson_run_fails_when_one_risk_message_is_missing(monkeypatch):
+    get_worker_run = p2_lesson_eval.get_worker_run
+
+    def remove_draft(db, task_id):
+        run = get_worker_run(db, task_id)
+        if db.name == "lesson_7.sqlite":
+            result = json.loads(run["result_json"])
+            result["intervention_message_draft"] = None
+            run["result_json"] = json.dumps(result)
+        return run
+
+    monkeypatch.setattr(p2_lesson_eval, "get_worker_run", remove_draft)
+    report = await p2_lesson_eval.evaluate_lesson(mode="mock", suite="p2_v2")
+    assert report["metrics"]["component_coverage"] >= 0.90
+    assert report["status"] == "FAIL"
 
 
 def test_p2_freeze_manifest_integrity_and_tamper_detection(tmp_path: Path):
