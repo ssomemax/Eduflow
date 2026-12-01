@@ -87,7 +87,7 @@ class JudgeEvidence(StrictRecord):
 
 class JudgeDeduction(StrictRecord):
     rubric_anchor: Text
-    points: Annotated[Number, Field(gt=0)]
+    points: Annotated[Number, Field(ge=0)]
     evidence: JudgeEvidence
 
 

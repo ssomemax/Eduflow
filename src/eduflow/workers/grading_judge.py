@@ -12,11 +12,12 @@ from .specialist_schemas import (
 
 _JUDGE_INSTRUCTION = (
     "Independently score every criterion once using only this submission and rubric. "
-    "For each criterion give your score and exact evidence keys. Full credit has no deductions. "
-    "For each deduction give a distinct exact phrase from the criterion description, positive points, "
-    "and supporting evidence. The maximum minus those points must equal your score. "
-    "For work that is missing, use evidence kind=absence with the complete evidence_catalog as "
-    "the list of keys checked. Use kind=observed and the relevant keys for present work. "
+    "For each criterion give your score and exact evidence keys. Use an empty deductions list for full credit. "
+    "An explicit zero-point annotation is allowed only for full credit. For reduced credit, record every deduction "
+    "with positive points, an exact distinct phrase from the criterion description, and supporting evidence. "
+    "The maximum minus the sum of deductions must equal your score, including for a zero score. "
+    "For missing work use kind=absence with one or more relevant checked keys from evidence_catalog. "
+    "Use kind=observed and the relevant keys for present work. "
     "Reject unsupported claims, scoring errors, and mismatched feedback. Read the entire draft "
     "before claiming an omission. Set passed=true only when all scores, evidence, explanations, "
     "and feedback match, and leave issues and suggested_corrections empty when approving."
@@ -49,21 +50,22 @@ def _validate_evidence(evidence: JudgeEvidence, catalog: set[str]) -> None:
     refs = set(evidence.refs)
     if len(refs) != len(evidence.refs) or not refs <= catalog:
         raise InvalidModelResponseError("Evaluator referenced invalid submission evidence")
-    if evidence.kind == "absence" and refs != catalog:
-        raise InvalidModelResponseError("Evaluator absence claim did not check the pinned evidence catalog")
 
 
 def _validate_deductions(judgment: CriterionJudgment, criterion: RubricCriterion, catalog: set[str]) -> None:
     anchors: set[str] = set()
     deducted = Fraction(0)
+    expected_deduction = Fraction(str(criterion.maximum)) - Fraction(str(judgment.score))
     for deduction in judgment.deductions:
         anchor = deduction.rubric_anchor
         if anchor in anchors or not re.search(rf"(?<!\w){re.escape(anchor)}(?!\w)", criterion.description):
             raise InvalidModelResponseError("Evaluator deduction had an invalid rubric anchor")
+        if deduction.points == 0 and expected_deduction != 0:
+            raise InvalidModelResponseError("Evaluator zero-point deduction requires full criterion credit")
         anchors.add(anchor)
         _validate_evidence(deduction.evidence, catalog)
         deducted += Fraction(str(deduction.points))
-    if Fraction(str(judgment.score)) != Fraction(str(criterion.maximum)) - deducted:
+    if deducted != expected_deduction:
         raise InvalidModelResponseError("Evaluator deduction points do not match the criterion score")
 
 

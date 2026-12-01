@@ -94,7 +94,48 @@ async def test_labeled_valid_drafts_are_accepted(tmp_path, monkeypatch, pinned_r
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("defect", ["math", "anchor", "coverage", "evidence", "unchecked-absence", "legacy-verdict"])
+async def test_absence_deduction_accepts_a_pinned_catalog_subset(tmp_path, monkeypatch, pinned_request):
+    judge = labeled_judgment(score=6.0)
+    judge["criterion_judgments"][0]["deductions"][0]["evidence"]["refs"] = ["method"]
+    calls = set_replies(monkeypatch, labeled_draft(score=6.0), judge)
+
+    outcome = await run_grading(pinned_request, db_path=tmp_path / "subset.sqlite", max_attempts=1)
+
+    assert (outcome.status, outcome.result.proposed_score, len(calls)) == ("proposed", 8.0, 2)
+
+
+@pytest.mark.asyncio
+async def test_full_credit_accepts_a_zero_point_annotation(tmp_path, monkeypatch, pinned_request):
+    judge = labeled_judgment()
+    judge["criterion_judgments"][0]["deductions"] = [{
+        "rubric_anchor": "check the result", "points": 0.0,
+        "evidence": {"kind": "observed", "refs": ["method"]},
+    }]
+    calls = set_replies(monkeypatch, labeled_draft(wording="Shows and checks the sum."), judge)
+
+    outcome = await run_grading(pinned_request, db_path=tmp_path / "full-credit.sqlite", max_attempts=1)
+
+    assert (outcome.status, outcome.result.proposed_score, len(calls)) == ("proposed", 10.0, 2)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("score", "points"), [
+    (8.0, -1.0), (8.0, 1.0), (6.0, 0.0),
+], ids=["negative-deduction", "positive-on-full-credit", "zero-on-partial-credit"])
+async def test_invalid_deduction_points_fail_closed(tmp_path, monkeypatch, pinned_request, score, points):
+    judge = labeled_judgment(score=score)
+    judge["criterion_judgments"][0]["deductions"].append({
+        "rubric_anchor": "Show the method", "points": points,
+        "evidence": {"kind": "observed", "refs": ["method"]},
+    })
+    set_replies(monkeypatch, labeled_draft(score=score), judge)
+
+    with pytest.raises(InvalidModelResponseError):
+        await run_grading(pinned_request, db_path=tmp_path / "invalid-points.sqlite", max_attempts=1)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("defect", ["math", "anchor", "coverage", "evidence", "unknown-absence", "legacy-verdict"])
 async def test_invalid_judge_approvals_fail_closed(tmp_path, monkeypatch, pinned_request, defect):
     judge = labeled_judgment(score=6.0)
     method = judge["criterion_judgments"][0]
@@ -107,8 +148,8 @@ async def test_invalid_judge_approvals_fail_closed(tmp_path, monkeypatch, pinned
         judge["criterion_judgments"].pop()
     elif defect == "evidence":
         method["evidence"]["refs"] = ["invented-key"]
-    elif defect == "unchecked-absence":
-        deduction["evidence"]["refs"] = ["method"]
+    elif defect == "unknown-absence":
+        deduction["evidence"]["refs"] = ["invented-key"]
     else:
         del judge["criterion_judgments"]
     set_replies(monkeypatch, labeled_draft(score=6.0), judge)
