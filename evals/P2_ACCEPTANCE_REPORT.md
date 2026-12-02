@@ -137,7 +137,7 @@ All **42/42** referenced hashes verified against raw bytes on the engineering fr
 | [D9 Gate A7 freeze](d9_gate_a7_freeze.json) | 1/1 | `6452bd99bdf854c097b9bfecd0e32ac14b60b740996123af127552a18de67812` |
 | [P2 v1 freeze](p2_freeze.json) | 15/15 | `c13ab22dfde917650407a47ab391306e517c88e365311034d8819216975abc70` |
 | [P2 v2 freeze](p2_v2_freeze.json) | 3/3 | `336f3c2e897db7831a0dc79bd6d40c6eeee1cc132f1d50279dd919e1929852c4` |
-| [Antigravity handoff](../ANTIGRAVITY_HANDOFF.md) | 1/1 | `3ec29ba6b641ebc0ba4cda5c65e911dc99f1fa8572a57fead46df033e1b14026` |
+| Antigravity handoff | 1/1 | `3ec29ba6b641ebc0ba4cda5c65e911dc99f1fa8572a57fead46df033e1b14026` |
 
 The D9 manifest pins the A7 cases at `68c634cf2768a871b8a8d85a7288e61295f9bd9fbfd07727aba71875405b98e3`. The v2 freeze records the parent revision at fixture authoring. Run 2 records the repair commit as the revision evaluated.
 
