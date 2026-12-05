@@ -469,7 +469,8 @@ def walkthrough(directory, mode):
 
     reviewer_token, operator_token, source_token = (token_urlsafe(24) for _ in range(3))
     env = {
-        **database_env(db), "EDUFLOW_MODEL": adapter["model"], "EDUFLOW_OLLAMA_URL": OLLAMA,
+        **database_env(db), "EDUFLOW_MODEL_PROVIDER": "ollama",
+        "EDUFLOW_MODEL": adapter["model"], "EDUFLOW_OLLAMA_URL": OLLAMA,
         "EDUFLOW_MODEL_TIMEOUT_SECONDS": "30", "EDUFLOW_RETRIEVAL_INDEX": str(index),
         "EDUFLOW_RETRIEVAL_MANIFEST": str(CORPUS), "NO_PROXY": "127.0.0.1,localhost",
         "EDUFLOW_REVIEWER_ID": "demo-teacher", "EDUFLOW_REVIEWER_TOKEN": reviewer_token,

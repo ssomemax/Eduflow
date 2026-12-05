@@ -2,6 +2,44 @@
 
 Use a Windows PowerShell terminal at the repository root. The engineering freeze is `27cb020b5c4456998df7d636228bce7e86b0eee3`. Run 4 passed 6/8 P2 domains. Grading and Lesson Prep missed their live quality gates. Record `git rev-parse HEAD` and `git status --short` when preparing the eventual GitHub recording, and identify the published revision there. Review the recorded gate outcomes before introducing the demo. [P2 acceptance report](../evals/P2_ACCEPTANCE_REPORT.md)
 
+## Assignment workspace demo
+
+From the repository root, launch the browser demo with the built-in synthetic assignment. The launcher starts a local server, creates a disposable database and uses deterministic model replies.
+
+```powershell
+& .\.venv\Scripts\python.exe -B scripts/workspace_demo.py
+```
+
+Open [the local workspace](http://127.0.0.1:8000/workspace). The guide starts in Chinese and the header switches between Chinese and English. The launcher prints the three temporary demo role credentials. Use `--port` if port 8000 is in use.
+
+| Page | Demo token | Walkthrough |
+| --- | --- | --- |
+| 事件 / Events | `demo-event-source` | Choose the equivalent-fractions example and submit it. Replay it to get the same event and run IDs. |
+| 运行 / Work | `demo-operator` | Open the grading run and follow its proposal link. |
+| 审核 / Reviews | `demo-reviewer` | Inspect the rubric, submission evidence and proposed score. Approve, record the grade as a separate step, then replay execution to see the original receipt. |
+
+An optional `--data-dir` accepts the extracted synthetic `eduflow-demo-data` pack for the separate current and superseded revision examples. Stop the launcher with Ctrl+C to discard the demo stores. The regular FastAPI server uses its own configured roles, data, and model.
+
+## Gemini benchmark
+
+The browser demo and deterministic transcript run offline. The cloud benchmark uses an existing Google AI Studio project's quota and the frozen synthetic cases.
+
+Set `GEMINI_API_KEY` in the server environment. If you saved it as a Windows user variable, load it into the terminal that starts the evaluator. The runner selects `EDUFLOW_MODEL_PROVIDER=gemini` and `EDUFLOW_MODEL=gemini-3.8-flash`, fixes the evaluation settings, and uses the configured model through Google's OpenAI-compatible endpoint. [Google Gemini compatibility](https://ai.google.dev/gemini-api/docs/openai)
+
+```powershell
+$py = (Resolve-Path .venv/Scripts/python.exe).Path
+if (!$env:GEMINI_API_KEY) {
+    $env:GEMINI_API_KEY = [Environment]::GetEnvironmentVariable('GEMINI_API_KEY', 'User')
+}
+$dev = Join-Path $env:TEMP ('eduflow-cloud-dev-' + [guid]::NewGuid().ToString('N'))
+$full = Join-Path $env:TEMP ('eduflow-cloud-full-' + [guid]::NewGuid().ToString('N'))
+& $py -B evals/p2_cloud_eval.py --phase dev --output-dir $dev
+if ($LASTEXITCODE -ne 0) { throw "DEV evaluation stopped. Read $dev\summary.json." }
+& $py -B evals/p2_cloud_eval.py --phase full --dev-report (Join-Path $dev 'summary.json') --output-dir $full
+```
+
+DEV checks grading JSON, routing, a tool round trip and lesson preparation independently of the frozen cases. The full run requires a passing DEV report for the same adapter and model. Its summary identifies the base commit and evaluated working-tree hash, stores the original gate reports, and records HTTP status, timings and token counts without request headers or bodies. Authentication, billing or quota failures stop further Gemini calls. Run the engineering gates without cloud access using `--phase offline` and a fresh output directory. [Gemini evaluation record](../evals/CLOUD_EVAL_RUN5.md)
+
 ## Offline walkthrough
 
 ```powershell

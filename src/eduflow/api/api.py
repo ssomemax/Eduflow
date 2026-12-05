@@ -31,6 +31,7 @@ from eduflow.workers.qa import ToolExecutionError, run_qa
 from .approvals import router as approvals_router
 from .requests import OperatorCredentials, interactive_error_response, router as requests_router
 from .triggers import router as triggers_router
+from .workspace import router as workspace_router
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -202,6 +203,7 @@ app = FastAPI(title="EduFlow", lifespan=lifespan)
 app.include_router(approvals_router)
 app.include_router(requests_router)
 app.include_router(triggers_router)
+app.include_router(workspace_router)
 
 
 class ChatRequest(BaseModel):

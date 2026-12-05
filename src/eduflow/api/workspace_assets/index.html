@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>EduFlow 工作台</title>
+  <link rel="stylesheet" href="/workspace/assets/workspace.css">
+  <script type="module" src="/workspace/assets/workspace.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#/guide">
+      <span aria-hidden="true" class="brand-mark">E</span>
+      <span>EduFlow<span class="brand-subtitle" id="brand-subtitle">工作台</span></span>
+    </a>
+    <nav aria-label="工作台导航">
+      <a href="#/guide" data-area="guide">演示</a>
+      <a href="#/events" data-area="events">事件</a>
+      <a href="#/work" data-area="work">运行</a>
+      <a href="#/reviews" data-area="reviews">审核</a>
+    </nav>
+  </aside>
+  <main class="workspace" id="main-content">
+    <header class="workspace-header">
+      <h1 id="page-title">演示</h1>
+      <div class="session">
+        <span id="session-label"></span>
+        <button class="button secondary" id="sign-out" type="button" hidden>退出登录</button>
+        <button class="button secondary language" id="language" type="button" lang="en">English</button>
+      </div>
+    </header>
+    <div id="view" class="content"></div>
+    <noscript>请启用 JavaScript 以打开 EduFlow 工作台。</noscript>
+  </main>
+</body>
+</html>

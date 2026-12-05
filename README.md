@@ -61,6 +61,14 @@ Run the full suite from the Windows PowerShell checkout. The D5 evaluation regre
 .\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider -o asyncio_default_fixture_loop_scope=function
 ```
 
+## Browser demo
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/workspace_demo.py
+```
+
+Open [the local workspace](http://127.0.0.1:8000/workspace). The Chinese-first guide has an English switch. Submit a built-in synthetic assignment, inspect its AI grading draft, then use the reviewer role to approve and execute it separately. Replay the operation to see the same receipt. The launcher prints the demo role credentials and uses a disposable SQLite database with deterministic model replies. [Demo runbook](docs/DEMO_RUNBOOK.md)
+
 ## Verification snapshot
 
 | Check | Result |
@@ -71,7 +79,7 @@ Run the full suite from the Windows PowerShell checkout. The D5 evaluation regre
 | Live grading and lesson preparation | **Failed.** Grading emitted **10/20** scores at **0.00 pp MAE** on emitted scores. The other ten cases failed closed. Lesson preparation met **50/75** components with **74/74** valid citations. Both outcomes remain quality limitations of the tested local `qwen3.5:9b` (`Q4_K_M`) configuration. |
 | Live side effects | **0** grade writes, deliveries, or execution receipts across **41** audited SQLite stores |
 
-The local model passed **2/4** live quality gates. See the [four-run acceptance report](evals/P2_ACCEPTANCE_REPORT.md) for thresholds, case-level findings, and human review.
+The local model passed **2/4** live quality gates. See the [four-run acceptance report](evals/P2_ACCEPTANCE_REPORT.md) for thresholds, case-level findings, and human review. The [Gemini evaluation record](evals/CLOUD_EVAL_RUN5.md) is tracked separately.
 
 ## Repository map
 
