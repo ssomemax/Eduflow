@@ -47,8 +47,8 @@ Isolated Workers: RAG Q&A | Assignment Grading | Lesson Preparation
 Use **Python 3.12**, **uv**, and **Git**. On Windows, clone with LF line endings so fixture hashes match.
 
 ```powershell
-git clone --config core.autocrlf=false https://github.com/ssomemax/Eduflow-Portfolio.git
-Set-Location Eduflow-Portfolio
+git clone --config core.autocrlf=false https://github.com/ssomemax/Eduflow.git
+Set-Location Eduflow
 uv sync --frozen
 uv run python scripts/p2_demo.py
 ```
