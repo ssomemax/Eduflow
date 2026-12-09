@@ -1,0 +1,10 @@
+{
+  "manifest": "eduflow-p2-heldout-v3-grading",
+  "version": 3,
+  "encoding": "UTF-8; LF line endings",
+  "baseline_commit": "489810b56c39dfb38800a9d529e69a8545aa5ad6",
+  "scope": "Grading only. Routing and lesson cases stay on evals/p2_v2_freeze.json.",
+  "files": {
+    "data/synthetic/p2_v3/grading_cases.json": "cf01158d2b3e4c09e4867ff73e6effebc986119fb3fd6e34428566727d989bf3"
+  }
+}

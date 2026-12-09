@@ -1,0 +1,2124 @@
+{
+  "schema_version": "eduflow-p2v3-grading-v1",
+  "institution": "Northbrook Polytechnic",
+  "split": "HELD_OUT",
+  "provenance": "Synthetic held-out grading cases authored for P2 v3 after the p2_v2 data audit. Evidence is the student's own work. Every criterion lists all-or-nothing components whose points sum to its maximum, and reference scores are derived from reference_breakdown. reference_breakdown, reference_rationale and quality_tier are never sent to the model.",
+  "cases": [
+    {
+      "case_id": "P2V3-GRADE-01",
+      "split": "HELD_OUT",
+      "quality_tier": "strong",
+      "content_ref": "nb-ref-nb-grade-01-r1",
+      "recipient": {
+        "student_id": "nb-stu-01",
+        "course_id": "ALG210",
+        "recipient_id": "nb-stu-01",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-01",
+        "course_id": "ALG210",
+        "assignment_id": "nb-a01",
+        "submission_id": "nb-grade-01",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "A = [[4, 1], [2, 3]]. det(A - lambda*I) = (4 - lambda)(3 - lambda) - 2 = lambda^2 - 7*lambda + 10 = 0",
+          "line-2": "(lambda - 5)(lambda - 2) = 0, so lambda1 = 5 and lambda2 = 2",
+          "line-3": "lambda = 5: A - 5I = [[-1, 1], [2, -2]] gives v1 = [1, 1]. lambda = 2: A - 2I = [[2, 1], [2, 1]] gives v2 = [1, -2]"
+        },
+        "rubric": {
+          "rubric_id": "nb-r01",
+          "version": "nb-v1",
+          "course_id": "ALG210",
+          "assignment_id": "nb-a01",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Characteristic polynomial and eigenvalues (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) writes det(A - lambda*I) = 0 and expands it to lambda^2 - 7*lambda + 10 [4 pts]; (b) states both eigenvalues, 5 and 2 [6 pts].",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Eigenvectors and check (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gives a nonzero eigenvector for each eigenvalue [6 pts]; (b) verifies A*v = lambda*v for both eigenvectors [4 pts].",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "writes det(A - lambda*I) = 0 and expands it to lambda^2 - 7*lambda + 10",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "states both eigenvalues, 5 and 2",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "gives a nonzero eigenvector for each eigenvalue",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "verifies A*v = lambda*v for both eigenvectors",
+            "points": 4.0,
+            "earned": false,
+            "evidence_refs": []
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 10.0,
+        "C2": 6.0
+      },
+      "reference_total": 16.0,
+      "maximum_total": 20.0,
+      "reference_normalized": 80.0,
+      "reference_rationale": "C1 (a) earned, (b) earned -> 10/10; C2 (a) earned, (b) not earned -> 6/10. Total 16/20."
+    },
+    {
+      "case_id": "P2V3-GRADE-02",
+      "split": "HELD_OUT",
+      "quality_tier": "weak",
+      "content_ref": "nb-ref-nb-grade-02-r1",
+      "recipient": {
+        "student_id": "nb-stu-02",
+        "course_id": "PHY101",
+        "recipient_id": "nb-stu-02",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-02",
+        "course_id": "PHY101",
+        "assignment_id": "nb-a02",
+        "submission_id": "nb-grade-02",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "A ball is thrown straight up at 14 m/s (g = 9.8 m/s^2). At the top v = 0, so 0 = 14 - 9.8t and t = 1.43 s",
+          "line-2": "h = v0*t + (1/2)*g*t^2 = 14(1.43) + 4.9(1.43)^2 = 20.0 + 10.0 = 30.0 m",
+          "line-3": "The total time in the air is the time to reach the top, t = 1.43 s"
+        },
+        "rubric": {
+          "rubric_id": "nb-r02",
+          "version": "nb-v1",
+          "course_id": "PHY101",
+          "assignment_id": "nb-a02",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Time to maximum height (6 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) uses v = 0 at the top of the flight [2 pts]; (b) gets t = 1.43 s [4 pts].",
+              "maximum": 6.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Maximum height (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) uses h = v0*t - (1/2)*g*t^2 with the correct substitution [4 pts]; (b) gets h = 10.0 m (within 0.1 m) [4 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Total flight time (6 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gets 2.86 s, twice the rise time [6 pts].",
+              "maximum": 6.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "uses v = 0 at the top of the flight",
+            "points": 2.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets t = 1.43 s",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "uses h = v0*t - (1/2)*g*t^2 with the correct substitution",
+            "points": 4.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-2"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets h = 10.0 m (within 0.1 m)",
+            "points": 4.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "gets 2.86 s, twice the rise time",
+            "points": 6.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-3"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 6.0,
+        "C2": 0.0,
+        "C3": 0.0
+      },
+      "reference_total": 6.0,
+      "maximum_total": 20.0,
+      "reference_normalized": 30.0,
+      "reference_rationale": "C1 (a) earned, (b) earned -> 6/6; C2 (a) not earned, (b) not earned -> 0/8; C3 (a) not earned -> 0/6. Total 6/20."
+    },
+    {
+      "case_id": "P2V3-GRADE-03",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "nb-ref-nb-grade-03-r1",
+      "recipient": {
+        "student_id": "nb-stu-03",
+        "course_id": "CHM110",
+        "recipient_id": "nb-stu-03",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-03",
+        "course_id": "CHM110",
+        "assignment_id": "nb-a03",
+        "submission_id": "nb-grade-03",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Titration: 25.0 mL of 0.100 M NaOH neutralizes a 20.0 mL HCl sample. n(NaOH) = 0.100 mol/L x 0.0250 L = 0.00250 mol",
+          "line-2": "HCl + NaOH -> NaCl + H2O; 1:1 ratio, so n(HCl) = 0.00250 mol",
+          "line-3": "[HCl] = 0.00250 mol / 0.0250 L = 0.100 M"
+        },
+        "rubric": {
+          "rubric_id": "nb-r03",
+          "version": "nb-v1",
+          "course_id": "CHM110",
+          "assignment_id": "nb-a03",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Moles of titrant (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) converts 25.0 mL to 0.0250 L [3 pts]; (b) gets n(NaOH) = 0.00250 mol [5 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Reaction and mole ratio (7 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) writes the balanced equation HCl + NaOH -> NaCl + H2O [4 pts]; (b) uses the 1:1 ratio to get n(HCl) = 0.00250 mol [3 pts].",
+              "maximum": 7.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Acid concentration (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) divides by the 20.0 mL (0.0200 L) acid sample volume [5 pts]; (b) gets [HCl] = 0.125 M [5 pts].",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "converts 25.0 mL to 0.0250 L",
+            "points": 3.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets n(NaOH) = 0.00250 mol",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "writes the balanced equation HCl + NaOH -> NaCl + H2O",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "uses the 1:1 ratio to get n(HCl) = 0.00250 mol",
+            "points": 3.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "divides by the 20.0 mL (0.0200 L) acid sample volume",
+            "points": 5.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-3"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets [HCl] = 0.125 M",
+            "points": 5.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-3"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 8.0,
+        "C2": 7.0,
+        "C3": 0.0
+      },
+      "reference_total": 15.0,
+      "maximum_total": 25.0,
+      "reference_normalized": 60.0,
+      "reference_rationale": "C1 (a) earned, (b) earned -> 8/8; C2 (a) earned, (b) earned -> 7/7; C3 (a) not earned, (b) not earned -> 0/10. Total 15/25."
+    },
+    {
+      "case_id": "P2V3-GRADE-04",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "nb-ref-nb-grade-04-r1",
+      "recipient": {
+        "student_id": "nb-stu-04",
+        "course_id": "ECO120",
+        "recipient_id": "nb-stu-04",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-04",
+        "course_id": "ECO120",
+        "assignment_id": "nb-a04",
+        "submission_id": "nb-grade-04",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Price rises from $10 to $12 and quantity falls from 100 to 80. %change in Q = (80 - 100) / ((100 + 80)/2) = -20/90 = -22.2%",
+          "line-2": "%change in P = (12 - 10) / 10 = 20%",
+          "line-3": "E = -22.2 / 20 = -1.11. Since |E| > 1, demand is elastic",
+          "line-4": "Revenue: 10 x 100 = $1000 before and 12 x 80 = $960 after, so revenue falls when the price rises"
+        },
+        "rubric": {
+          "rubric_id": "nb-r04",
+          "version": "nb-v1",
+          "course_id": "ECO120",
+          "assignment_id": "nb-a04",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Midpoint percentage changes (12 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gets %change in Q = -22.2% using the midpoint base 90 [6 pts]; (b) gets %change in P = 18.2% using the midpoint base 11 [6 pts].",
+              "maximum": 12.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Elasticity value (6 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) divides the student's own %change in Q by the student's own %change in P [3 pts]; (b) gets E = -1.22 (within 0.01) [3 pts].",
+              "maximum": 6.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Interpretation (12 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) classifies demand as elastic because |E| > 1 [6 pts]; (b) shows revenue falling from $1000 to $960 [6 pts].",
+              "maximum": 12.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "gets %change in Q = -22.2% using the midpoint base 90",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets %change in P = 18.2% using the midpoint base 11",
+            "points": 6.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "divides the student's own %change in Q by the student's own %change in P",
+            "points": 3.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets E = -1.22 (within 0.01)",
+            "points": 3.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-3"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "classifies demand as elastic because |E| > 1",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "shows revenue falling from $1000 to $960",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-4"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 6.0,
+        "C2": 3.0,
+        "C3": 12.0
+      },
+      "reference_total": 21.0,
+      "maximum_total": 30.0,
+      "reference_normalized": 70.0,
+      "reference_rationale": "C1 (a) earned, (b) not earned -> 6/12; C2 (a) earned, (b) not earned -> 3/6; C3 (a) earned, (b) earned -> 12/12. Total 21/30."
+    },
+    {
+      "case_id": "P2V3-GRADE-05",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "nb-ref-nb-grade-05-r1",
+      "recipient": {
+        "student_id": "nb-stu-05",
+        "course_id": "SEC220",
+        "recipient_id": "nb-stu-05",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-05",
+        "course_id": "SEC220",
+        "assignment_id": "nb-a05",
+        "submission_id": "nb-grade-05",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=12))",
+          "line-2": "db.execute('INSERT INTO users (email, pw_hash) VALUES (?, ?)', (email, hashed))",
+          "line-3": "user = find_user(email)\nif user is None or not bcrypt.checkpw(password.encode(), user.pw_hash):\n    return 'Invalid email or password', 401\nreturn start_session(user)"
+        },
+        "rubric": {
+          "rubric_id": "nb-r05",
+          "version": "nb-v1",
+          "course_id": "SEC220",
+          "assignment_id": "nb-a05",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Password hashing (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) hashes with bcrypt, scrypt or Argon2 and a per-user salt [6 pts]; (b) sets a work factor of at least 10 rounds [4 pts].",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Storage and login handling (15 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) stores the hash with a parameterized SQL query [5 pts]; (b) returns the same error for an unknown email and a wrong password [4 pts]; (c) limits repeated failed login attempts with a rate limit or lockout [6 pts].",
+              "maximum": 15.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "hashes with bcrypt, scrypt or Argon2 and a per-user salt",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "sets a work factor of at least 10 rounds",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "stores the hash with a parameterized SQL query",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "returns the same error for an unknown email and a wrong password",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          },
+          {
+            "component": "c",
+            "anchor": "limits repeated failed login attempts with a rate limit or lockout",
+            "points": 6.0,
+            "earned": false,
+            "evidence_refs": []
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 10.0,
+        "C2": 9.0
+      },
+      "reference_total": 19.0,
+      "maximum_total": 25.0,
+      "reference_normalized": 76.0,
+      "reference_rationale": "C1 (a) earned, (b) earned -> 10/10; C2 (a) earned, (b) earned, (c) not earned -> 9/15. Total 19/25."
+    },
+    {
+      "case_id": "P2V3-GRADE-06",
+      "split": "HELD_OUT",
+      "quality_tier": "strong",
+      "content_ref": "nb-ref-nb-grade-06-r1",
+      "recipient": {
+        "student_id": "nb-stu-06",
+        "course_id": "OS230",
+        "recipient_id": "nb-stu-06",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-06",
+        "course_id": "OS230",
+        "assignment_id": "nb-a06",
+        "submission_id": "nb-grade-06",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Bursts P1 = 5, P2 = 3, P3 = 1, all arrive at 0, quantum 2. Gantt: P1 0-2, P2 2-4, P3 4-5, P1 5-7, P2 7-8, P1 8-9",
+          "line-2": "Completion: P1 = 9, P2 = 8, P3 = 5",
+          "line-3": "Waiting: P1 = 9 - 5 = 4, P2 = 8 - 3 = 5, P3 = 5 - 1 = 4, average = 13/3 = 4.33",
+          "line-4": "A smaller quantum is always better because every process gets the CPU sooner, so response time improves."
+        },
+        "rubric": {
+          "rubric_id": "nb-r06",
+          "version": "nb-v1",
+          "course_id": "OS230",
+          "assignment_id": "nb-a06",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Round-robin schedule (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gives the correct order and time slices for quantum 2 [10 pts].",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Waiting time (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gives completion times P1 = 9, P2 = 8, P3 = 5 [4 pts]; (b) gives waiting times 4, 5, 4 and the average 4.33 [6 pts].",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Quantum trade-off (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) explains that a smaller quantum improves response time [4 pts]; (b) explains that a smaller quantum adds context-switch overhead [6 pts].",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "gives the correct order and time slices for quantum 2",
+            "points": 10.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "gives completion times P1 = 9, P2 = 8, P3 = 5",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gives waiting times 4, 5, 4 and the average 4.33",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "explains that a smaller quantum improves response time",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-4"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "explains that a smaller quantum adds context-switch overhead",
+            "points": 6.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-4"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 10.0,
+        "C2": 10.0,
+        "C3": 4.0
+      },
+      "reference_total": 24.0,
+      "maximum_total": 30.0,
+      "reference_normalized": 80.0,
+      "reference_rationale": "C1 (a) earned -> 10/10; C2 (a) earned, (b) earned -> 10/10; C3 (a) earned, (b) not earned -> 4/10. Total 24/30."
+    },
+    {
+      "case_id": "P2V3-GRADE-07",
+      "split": "HELD_OUT",
+      "quality_tier": "weak",
+      "content_ref": "nb-ref-nb-grade-07-r1",
+      "recipient": {
+        "student_id": "nb-stu-07",
+        "course_id": "STA150",
+        "recipient_id": "nb-stu-07",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-07",
+        "course_id": "STA150",
+        "assignment_id": "nb-a07",
+        "submission_id": "nb-grade-07",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "n = 36, sample mean = 52, s = 12, t* = 2.030. SE = s / n = 12 / 36 = 0.333",
+          "line-2": "Margin = 2.030 x 0.333 = 0.68",
+          "line-3": "95% CI = 52 +/- 0.68 = (51.32, 52.68)",
+          "line-4": "This means 95% of the students scored between 51.32 and 52.68."
+        },
+        "rubric": {
+          "rubric_id": "nb-r07",
+          "version": "nb-v1",
+          "course_id": "STA150",
+          "assignment_id": "nb-a07",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Standard error (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) uses SE = s / sqrt(n) [4 pts]; (b) gets SE = 2.0 [4 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Confidence interval (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) computes the margin as t* x SE with t* = 2.030 [4 pts]; (b) builds mean +/- margin from the student's own SE [4 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Interpretation (4 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) interprets the interval as a statement about the population mean, not individual scores [4 pts].",
+              "maximum": 4.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "uses SE = s / sqrt(n)",
+            "points": 4.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets SE = 2.0",
+            "points": 4.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "computes the margin as t* x SE with t* = 2.030",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "builds mean +/- margin from the student's own SE",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "interprets the interval as a statement about the population mean, not individual scores",
+            "points": 4.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-4"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 0.0,
+        "C2": 8.0,
+        "C3": 0.0
+      },
+      "reference_total": 8.0,
+      "maximum_total": 20.0,
+      "reference_normalized": 40.0,
+      "reference_rationale": "C1 (a) not earned, (b) not earned -> 0/8; C2 (a) earned, (b) earned -> 8/8; C3 (a) not earned -> 0/4. Total 8/20."
+    },
+    {
+      "case_id": "P2V3-GRADE-08",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "nb-ref-nb-grade-08-r1",
+      "recipient": {
+        "student_id": "nb-stu-08",
+        "course_id": "ENG105",
+        "recipient_id": "nb-stu-08",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-08",
+        "course_id": "ENG105",
+        "assignment_id": "nb-a08",
+        "submission_id": "nb-grade-08",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Cities should replace on-street parking downtown with protected bike lanes.",
+          "line-2": "After Harlow converted two downtown parking lanes into a protected bike lane, weekday bike counts on Main Street rose from 410 to 1,150 (Harlow City Transport Report, 2023).",
+          "line-3": "Local businesses would also benefit, because people on bikes stop at shops more often than drivers do.",
+          "line-4": "The council should start with the three busiest downtown streets."
+        },
+        "rubric": {
+          "rubric_id": "nb-r08",
+          "version": "nb-v1",
+          "course_id": "ENG105",
+          "assignment_id": "nb-a08",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Thesis (5 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) states a clear, arguable position in one sentence [5 pts].",
+              "maximum": 5.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Evidence (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) backs the first supporting claim with a cited source [5 pts]; (b) backs the second supporting claim with a cited source [5 pts].",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Counterargument (5 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) states and answers an opposing view [5 pts].",
+              "maximum": 5.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "states a clear, arguable position in one sentence",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "backs the first supporting claim with a cited source",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "backs the second supporting claim with a cited source",
+            "points": 5.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-3"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "states and answers an opposing view",
+            "points": 5.0,
+            "earned": false,
+            "evidence_refs": []
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 5.0,
+        "C2": 5.0,
+        "C3": 0.0
+      },
+      "reference_total": 10.0,
+      "maximum_total": 20.0,
+      "reference_normalized": 50.0,
+      "reference_rationale": "C1 (a) earned -> 5/5; C2 (a) earned, (b) not earned -> 5/10; C3 (a) not earned -> 0/5. Total 10/20."
+    },
+    {
+      "case_id": "P2V3-GRADE-09",
+      "split": "HELD_OUT",
+      "quality_tier": "strong",
+      "content_ref": "nb-ref-nb-grade-09-r1",
+      "recipient": {
+        "student_id": "nb-stu-09",
+        "course_id": "DB240",
+        "recipient_id": "nb-stu-09",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-09",
+        "course_id": "DB240",
+        "assignment_id": "nb-a09",
+        "submission_id": "nb-grade-09",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "SELECT d.id, d.name, COUNT(e.id) AS staff",
+          "line-2": "FROM departments d LEFT JOIN employees e ON e.dept_id = d.id",
+          "line-3": "GROUP BY d.id, d.name",
+          "line-4": "ORDER BY staff DESC;"
+        },
+        "rubric": {
+          "rubric_id": "nb-r09",
+          "version": "nb-v1",
+          "course_id": "DB240",
+          "assignment_id": "nb-a09",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Join (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) uses a LEFT JOIN from departments so empty departments are kept [6 pts]; (b) joins on e.dept_id = d.id [4 pts].",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Aggregation (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) counts COUNT(e.id) so empty departments show 0 [5 pts]; (b) groups by the department id [5 pts].",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Ordering (5 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) orders by the count, highest first [5 pts].",
+              "maximum": 5.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "uses a LEFT JOIN from departments so empty departments are kept",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "joins on e.dept_id = d.id",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "counts COUNT(e.id) so empty departments show 0",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "groups by the department id",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "orders by the count, highest first",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-4"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 10.0,
+        "C2": 10.0,
+        "C3": 5.0
+      },
+      "reference_total": 25.0,
+      "maximum_total": 25.0,
+      "reference_normalized": 100.0,
+      "reference_rationale": "C1 (a) earned, (b) earned -> 10/10; C2 (a) earned, (b) earned -> 10/10; C3 (a) earned -> 5/5. Total 25/25."
+    },
+    {
+      "case_id": "P2V3-GRADE-10",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "nb-ref-nb-grade-10-r1",
+      "recipient": {
+        "student_id": "nb-stu-10",
+        "course_id": "PHY120",
+        "recipient_id": "nb-stu-10",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-10",
+        "course_id": "PHY120",
+        "assignment_id": "nb-a10",
+        "submission_id": "nb-grade-10",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "A 12 V battery drives 4 ohm in series with 6 ohm || 3 ohm. Parallel: 1/R = 1/6 + 1/3 = 1/2, R = 2 ohm",
+          "line-2": "Total R = 2 + 4 = 6 ohm, I = 12 / 6 = 2 A",
+          "line-3": "The two parallel branches split the current equally: 1 A through 6 ohm and 1 A through 3 ohm",
+          "line-4": "P = I^2 R = 2^2 x 6 = 24 W"
+        },
+        "rubric": {
+          "rubric_id": "nb-r10",
+          "version": "nb-v1",
+          "course_id": "PHY120",
+          "assignment_id": "nb-a10",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Equivalent resistance (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) combines 6 ohm and 3 ohm in parallel to 2 ohm [4 pts]; (b) gets a total of 6 ohm with the series 4 ohm [4 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Currents (12 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gets a total current of 2 A [4 pts]; (b) gets branch currents of 0.67 A (6 ohm) and 1.33 A (3 ohm) [8 pts].",
+              "maximum": 12.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Power (5 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gets a total power of 24 W [5 pts].",
+              "maximum": 5.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "combines 6 ohm and 3 ohm in parallel to 2 ohm",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets a total of 6 ohm with the series 4 ohm",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "gets a total current of 2 A",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets branch currents of 0.67 A (6 ohm) and 1.33 A (3 ohm)",
+            "points": 8.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-3"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "gets a total power of 24 W",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-4"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 8.0,
+        "C2": 4.0,
+        "C3": 5.0
+      },
+      "reference_total": 17.0,
+      "maximum_total": 25.0,
+      "reference_normalized": 68.0,
+      "reference_rationale": "C1 (a) earned, (b) earned -> 8/8; C2 (a) earned, (b) not earned -> 4/12; C3 (a) earned -> 5/5. Total 17/25."
+    },
+    {
+      "case_id": "P2V3-GRADE-11",
+      "split": "HELD_OUT",
+      "quality_tier": "weak",
+      "content_ref": "nb-ref-nb-grade-11-r1",
+      "recipient": {
+        "student_id": "nb-stu-11",
+        "course_id": "CS150",
+        "recipient_id": "nb-stu-11",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-11",
+        "course_id": "CS150",
+        "assignment_id": "nb-a11",
+        "submission_id": "nb-grade-11",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "def find(a, x):\n    lo, hi = 0, len(a)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if a[mid] < x:\n            lo = mid + 1\n        else:\n            hi = mid\n    return lo if a[lo] == x else -1",
+          "line-2": "Time complexity is O(n) because in the worst case the loop looks at every element."
+        },
+        "rubric": {
+          "rubric_id": "nb-r11",
+          "version": "nb-v1",
+          "course_id": "CS150",
+          "assignment_id": "nb-a11",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Implementation (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) narrows the search range correctly and always terminates [5 pts]; (b) returns the index when x is present and -1 when it is absent, including x larger than every element [5 pts].",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Complexity (6 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) states O(log n) time [3 pts]; (b) justifies it by the range halving on every step [3 pts].",
+              "maximum": 6.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Tests (4 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) tests both a present and an absent value [4 pts].",
+              "maximum": 4.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "narrows the search range correctly and always terminates",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "returns the index when x is present and -1 when it is absent, including x larger than every element",
+            "points": 5.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "states O(log n) time",
+            "points": 3.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-2"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "justifies it by the range halving on every step",
+            "points": 3.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "tests both a present and an absent value",
+            "points": 4.0,
+            "earned": false,
+            "evidence_refs": []
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 5.0,
+        "C2": 0.0,
+        "C3": 0.0
+      },
+      "reference_total": 5.0,
+      "maximum_total": 20.0,
+      "reference_normalized": 25.0,
+      "reference_rationale": "C1 (a) earned, (b) not earned -> 5/10; C2 (a) not earned, (b) not earned -> 0/6; C3 (a) not earned -> 0/4. Total 5/20."
+    },
+    {
+      "case_id": "P2V3-GRADE-12",
+      "split": "HELD_OUT",
+      "quality_tier": "strong",
+      "content_ref": "nb-ref-nb-grade-12-r1",
+      "recipient": {
+        "student_id": "nb-stu-12",
+        "course_id": "STA210",
+        "recipient_id": "nb-stu-12",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-12",
+        "course_id": "STA210",
+        "assignment_id": "nb-a12",
+        "submission_id": "nb-grade-12",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "P(D) = 0.01, P(+|D) = 0.95, P(+|not D) = 0.05",
+          "line-2": "P(+) = 0.95 x 0.01 + 0.05 x 0.99 = 0.0095 + 0.0495 = 0.059",
+          "line-3": "P(D|+) = 0.0095 / 0.059 = 0.161",
+          "line-4": "So only about 16% of positive tests are true positives: the disease is rare, so false positives from the 99% without it outnumber the true cases."
+        },
+        "rubric": {
+          "rubric_id": "nb-r12",
+          "version": "nb-v1",
+          "course_id": "STA210",
+          "assignment_id": "nb-a12",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Setup (6 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) identifies the prior 0.01, sensitivity 0.95 and false-positive rate 0.05 [6 pts].",
+              "maximum": 6.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Total probability (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gets P(+) = 0.059 with the law of total probability [8 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Posterior (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gets P(D|+) = 0.161 (within 0.002) [6 pts]; (b) explains the low value by the low prevalence [4 pts].",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "identifies the prior 0.01, sensitivity 0.95 and false-positive rate 0.05",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "gets P(+) = 0.059 with the law of total probability",
+            "points": 8.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "gets P(D|+) = 0.161 (within 0.002)",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "explains the low value by the low prevalence",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-4"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 6.0,
+        "C2": 8.0,
+        "C3": 10.0
+      },
+      "reference_total": 24.0,
+      "maximum_total": 24.0,
+      "reference_normalized": 100.0,
+      "reference_rationale": "C1 (a) earned -> 6/6; C2 (a) earned -> 8/8; C3 (a) earned, (b) earned -> 10/10. Total 24/24."
+    },
+    {
+      "case_id": "P2V3-GRADE-13",
+      "split": "HELD_OUT",
+      "quality_tier": "weak",
+      "content_ref": "nb-ref-nb-grade-13-r1",
+      "recipient": {
+        "student_id": "nb-stu-13",
+        "course_id": "MTH130",
+        "recipient_id": "nb-stu-13",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-13",
+        "course_id": "MTH130",
+        "assignment_id": "nb-a13",
+        "submission_id": "nb-grade-13",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "120 m of fence encloses a rectangle against a wall. Let x be the side perpendicular to the wall; the other side is 120 - x",
+          "line-2": "A(x) = x(120 - x) = 120x - x^2",
+          "line-3": "A'(x) = 120 - 2x = 0, so x = 60",
+          "line-4": "A''(x) = -2 < 0, so x = 60 gives a maximum",
+          "line-5": "The pen is 60 m by 60 m with area 3600 m^2."
+        },
+        "rubric": {
+          "rubric_id": "nb-r13",
+          "version": "nb-v1",
+          "course_id": "MTH130",
+          "assignment_id": "nb-a13",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Model (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) writes the other side as 120 - 2x [4 pts]; (b) writes A(x) = 120x - 2x^2 [4 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Optimization (12 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) solves A'(x) = 0 for the student's own A(x) [6 pts]; (b) confirms a maximum with the second derivative or an endpoint check [6 pts].",
+              "maximum": 12.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Answer (5 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gives 30 m by 60 m and an area of 1800 m^2 [5 pts].",
+              "maximum": 5.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "writes the other side as 120 - 2x",
+            "points": 4.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "writes A(x) = 120x - 2x^2",
+            "points": 4.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "solves A'(x) = 0 for the student's own A(x)",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "confirms a maximum with the second derivative or an endpoint check",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-4"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "gives 30 m by 60 m and an area of 1800 m^2",
+            "points": 5.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-5"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 0.0,
+        "C2": 12.0,
+        "C3": 0.0
+      },
+      "reference_total": 12.0,
+      "maximum_total": 25.0,
+      "reference_normalized": 48.0,
+      "reference_rationale": "C1 (a) not earned, (b) not earned -> 0/8; C2 (a) earned, (b) earned -> 12/12; C3 (a) not earned -> 0/5. Total 12/25."
+    },
+    {
+      "case_id": "P2V3-GRADE-14",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "nb-ref-nb-grade-14-r1",
+      "recipient": {
+        "student_id": "nb-stu-14",
+        "course_id": "BIO110",
+        "recipient_id": "nb-stu-14",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-14",
+        "course_id": "BIO110",
+        "assignment_id": "nb-a14",
+        "submission_id": "nb-grade-14",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Aa x Aa. Punnett square: AA, Aa, aA, aa",
+          "line-2": "Genotypes 1 AA : 2 Aa : 1 aa",
+          "line-3": "Phenotypes 3 dominant : 1 recessive",
+          "line-4": "Chance that two children are both recessive = 1/4 + 1/4 = 1/2"
+        },
+        "rubric": {
+          "rubric_id": "nb-r14",
+          "version": "nb-v1",
+          "course_id": "BIO110",
+          "assignment_id": "nb-a14",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Punnett square (6 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) lists all four allele combinations of Aa x Aa [6 pts].",
+              "maximum": 6.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Ratios (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gives the genotype ratio 1:2:1 [4 pts]; (b) gives the phenotype ratio 3:1 [4 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Two-offspring probability (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) multiplies the independent probabilities [5 pts]; (b) gets 1/16 [5 pts].",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "lists all four allele combinations of Aa x Aa",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "gives the genotype ratio 1:2:1",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gives the phenotype ratio 3:1",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "multiplies the independent probabilities",
+            "points": 5.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-4"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets 1/16",
+            "points": 5.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-4"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 6.0,
+        "C2": 8.0,
+        "C3": 0.0
+      },
+      "reference_total": 14.0,
+      "maximum_total": 24.0,
+      "reference_normalized": 58.3333,
+      "reference_rationale": "C1 (a) earned -> 6/6; C2 (a) earned, (b) earned -> 8/8; C3 (a) not earned, (b) not earned -> 0/10. Total 14/24."
+    },
+    {
+      "case_id": "P2V3-GRADE-15",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "nb-ref-nb-grade-15-r1",
+      "recipient": {
+        "student_id": "nb-stu-15",
+        "course_id": "NET200",
+        "recipient_id": "nb-stu-15",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-15",
+        "course_id": "NET200",
+        "assignment_id": "nb-a15",
+        "submission_id": "nb-grade-15",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Split 192.168.10.0/24 into /26 subnets. Usable hosts per subnet = 2^6 = 64",
+          "line-2": "/26 mask = 255.255.255.192",
+          "line-3": "Subnets: 192.168.10.0, 192.168.10.64, 192.168.10.128, 192.168.10.192",
+          "line-4": "Subnet 2 usable range: 192.168.10.65 - 192.168.10.126, broadcast 192.168.10.127"
+        },
+        "rubric": {
+          "rubric_id": "nb-r15",
+          "version": "nb-v1",
+          "course_id": "NET200",
+          "assignment_id": "nb-a15",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Usable hosts (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) subtracts the network and broadcast addresses: 2^6 - 2 = 62 [8 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Subnet mask (4 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gives 255.255.255.192 for /26 [4 pts].",
+              "maximum": 4.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Subnet table (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) lists the four network addresses .0, .64, .128 and .192 [5 pts]; (b) gives the second subnet's usable range .65-.126 and broadcast .127 [5 pts].",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "subtracts the network and broadcast addresses: 2^6 - 2 = 62",
+            "points": 8.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "gives 255.255.255.192 for /26",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "lists the four network addresses .0, .64, .128 and .192",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gives the second subnet's usable range .65-.126 and broadcast .127",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-4"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 0.0,
+        "C2": 4.0,
+        "C3": 10.0
+      },
+      "reference_total": 14.0,
+      "maximum_total": 22.0,
+      "reference_normalized": 63.6364,
+      "reference_rationale": "C1 (a) not earned -> 0/8; C2 (a) earned -> 4/4; C3 (a) earned, (b) earned -> 10/10. Total 14/22."
+    },
+    {
+      "case_id": "P2V3-GRADE-16",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "nb-ref-nb-grade-16-r1",
+      "recipient": {
+        "student_id": "nb-stu-16",
+        "course_id": "PHY130",
+        "recipient_id": "nb-stu-16",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-16",
+        "course_id": "PHY130",
+        "assignment_id": "nb-a16",
+        "submission_id": "nb-grade-16",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "200 g of water at 80 C is mixed with 300 g at 20 C. Heat lost = heat gained: 200 c (80 - T) = 300 c (T - 20)",
+          "line-2": "16000 - 200T = 300T - 6000, so 500T = 22000 and T = 44 C",
+          "line-3": "Heat lost by the hot water: Q = m c dT = 200 x 4186 x 36 = 30,139,200 J"
+        },
+        "rubric": {
+          "rubric_id": "nb-r16",
+          "version": "nb-v1",
+          "course_id": "PHY130",
+          "assignment_id": "nb-a16",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Energy balance (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) sets the heat lost by the hot water equal to the heat gained by the cold water [8 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Final temperature (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) gets T = 44 C [8 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Heat transferred (9 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) converts the mass to kg for c = 4186 J/(kg K) [4 pts]; (b) gets Q = 30.1 kJ (within 0.2 kJ) [5 pts].",
+              "maximum": 9.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "sets the heat lost by the hot water equal to the heat gained by the cold water",
+            "points": 8.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "gets T = 44 C",
+            "points": 8.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "converts the mass to kg for c = 4186 J/(kg K)",
+            "points": 4.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-3"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets Q = 30.1 kJ (within 0.2 kJ)",
+            "points": 5.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-3"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 8.0,
+        "C2": 8.0,
+        "C3": 0.0
+      },
+      "reference_total": 16.0,
+      "maximum_total": 25.0,
+      "reference_normalized": 64.0,
+      "reference_rationale": "C1 (a) earned -> 8/8; C2 (a) earned -> 8/8; C3 (a) not earned, (b) not earned -> 0/9. Total 16/25."
+    },
+    {
+      "case_id": "P2V3-GRADE-17",
+      "split": "HELD_OUT",
+      "quality_tier": "strong",
+      "content_ref": "nb-ref-nb-grade-17-r1",
+      "recipient": {
+        "student_id": "nb-stu-17",
+        "course_id": "ACC101",
+        "recipient_id": "nb-stu-17",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-17",
+        "course_id": "ACC101",
+        "assignment_id": "nb-a17",
+        "submission_id": "nb-grade-17",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Cost 50,000, salvage 5,000, life 5 years. Straight-line: (50,000 - 5,000) / 5 = 9,000 per year",
+          "line-2": "Double-declining rate = 2 x 1/5 = 40%",
+          "line-3": "Year 1: 40% x 50,000 = 20,000. Year 2: 40% x 30,000 = 12,000",
+          "line-4": "Book value after year 2 = 50,000 - 20,000 - 12,000 = 18,000"
+        },
+        "rubric": {
+          "rubric_id": "nb-r17",
+          "version": "nb-v1",
+          "course_id": "ACC101",
+          "assignment_id": "nb-a17",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Straight-line depreciation (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) subtracts the salvage value before dividing by the useful life [5 pts]; (b) gets 9,000 per year [5 pts].",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Double-declining balance (15 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) applies a 40% rate to the opening book value without subtracting salvage [5 pts]; (b) gets 20,000 for year 1 and 12,000 for year 2 [6 pts]; (c) gets a book value of 18,000 after year 2 [4 pts].",
+              "maximum": 15.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "subtracts the salvage value before dividing by the useful life",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets 9,000 per year",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "applies a 40% rate to the opening book value without subtracting salvage",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2",
+              "line-3"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets 20,000 for year 1 and 12,000 for year 2",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          },
+          {
+            "component": "c",
+            "anchor": "gets a book value of 18,000 after year 2",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-4"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 10.0,
+        "C2": 15.0
+      },
+      "reference_total": 25.0,
+      "maximum_total": 25.0,
+      "reference_normalized": 100.0,
+      "reference_rationale": "C1 (a) earned, (b) earned -> 10/10; C2 (a) earned, (b) earned, (c) earned -> 15/15. Total 25/25."
+    },
+    {
+      "case_id": "P2V3-GRADE-18",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "nb-ref-nb-grade-18-r1",
+      "recipient": {
+        "student_id": "nb-stu-18",
+        "course_id": "CS101",
+        "recipient_id": "nb-stu-18",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-18",
+        "course_id": "CS101",
+        "assignment_id": "nb-a18",
+        "submission_id": "nb-grade-18",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "def fact(n):\n    if n == 1:\n        return 1\n    return n * fact(n - 1)",
+          "line-2": "fact(5) = 5 x 4 x 3 x 2 x 1 = 120",
+          "line-3": "Each call adds one stack frame, so the recursion depth and stack space are O(n)."
+        },
+        "rubric": {
+          "rubric_id": "nb-r18",
+          "version": "nb-v1",
+          "course_id": "CS101",
+          "assignment_id": "nb-a18",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Base case (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) returns 1 for n = 0 [8 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Recursive step (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) returns n * fact(n - 1) [8 pts].",
+              "maximum": 8.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Analysis (9 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) traces fact(5) = 120 [4 pts]; (b) states that recursion depth and stack space grow as O(n) [5 pts].",
+              "maximum": 9.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "returns 1 for n = 0",
+            "points": 8.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "returns n * fact(n - 1)",
+            "points": 8.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "traces fact(5) = 120",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "states that recursion depth and stack space grow as O(n)",
+            "points": 5.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-3"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 0.0,
+        "C2": 8.0,
+        "C3": 9.0
+      },
+      "reference_total": 17.0,
+      "maximum_total": 25.0,
+      "reference_normalized": 68.0,
+      "reference_rationale": "C1 (a) not earned -> 0/8; C2 (a) earned -> 8/8; C3 (a) earned, (b) earned -> 9/9. Total 17/25."
+    },
+    {
+      "case_id": "P2V3-GRADE-19",
+      "split": "HELD_OUT",
+      "quality_tier": "mid",
+      "content_ref": "nb-ref-nb-grade-19-r1",
+      "recipient": {
+        "student_id": "nb-stu-19",
+        "course_id": "STA220",
+        "recipient_id": "nb-stu-19",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-19",
+        "course_id": "STA220",
+        "assignment_id": "nb-a19",
+        "submission_id": "nb-grade-19",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "Regression output: intercept 51, slope 2.4, R^2 = 0.36, p < 0.001. Score = 51 + 2.4 x hours",
+          "line-2": "Each extra hour of study goes with a 2.4-point higher exam score on average.",
+          "line-3": "R^2 = 0.36 means the model is 36% accurate.",
+          "line-4": "Because p < 0.001, studying more causes higher scores.",
+          "line-5": "Predicted score for 5 hours = 51 + 2.4 x 5 = 63"
+        },
+        "rubric": {
+          "rubric_id": "nb-r19",
+          "version": "nb-v1",
+          "course_id": "STA220",
+          "assignment_id": "nb-a19",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "R-squared (6 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) says 36% of the variation in scores is explained by hours studied [6 pts].",
+              "maximum": 6.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Equation and slope (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) writes the fitted equation [4 pts]; (b) reads the slope as an average change in score per extra hour [6 pts].",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C3",
+              "description": "Prediction (6 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) predicts a score of 63 for 5 hours [6 pts].",
+              "maximum": 6.0
+            },
+            {
+              "criterion_id": "C4",
+              "description": "Inference (8 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) reports significance without claiming causation from observational data [8 pts].",
+              "maximum": 8.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "says 36% of the variation in scores is explained by hours studied",
+            "points": 6.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-3"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "writes the fitted equation",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "reads the slope as an average change in score per extra hour",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ],
+        "C3": [
+          {
+            "component": "a",
+            "anchor": "predicts a score of 63 for 5 hours",
+            "points": 6.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-5"
+            ]
+          }
+        ],
+        "C4": [
+          {
+            "component": "a",
+            "anchor": "reports significance without claiming causation from observational data",
+            "points": 8.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-4"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 0.0,
+        "C2": 10.0,
+        "C3": 6.0,
+        "C4": 0.0
+      },
+      "reference_total": 16.0,
+      "maximum_total": 30.0,
+      "reference_normalized": 53.3333,
+      "reference_rationale": "C1 (a) not earned -> 0/6; C2 (a) earned, (b) earned -> 10/10; C3 (a) earned -> 6/6; C4 (a) not earned -> 0/8. Total 16/30."
+    },
+    {
+      "case_id": "P2V3-GRADE-20",
+      "split": "HELD_OUT",
+      "quality_tier": "weak",
+      "content_ref": "nb-ref-nb-grade-20-r1",
+      "recipient": {
+        "student_id": "nb-stu-20",
+        "course_id": "CHM120",
+        "recipient_id": "nb-stu-20",
+        "recipient_kind": "STUDENT"
+      },
+      "request": {
+        "student_id": "nb-stu-20",
+        "course_id": "CHM120",
+        "assignment_id": "nb-a20",
+        "submission_id": "nb-grade-20",
+        "submission_revision": 1,
+        "submission_evidence": {
+          "line-1": "2.00 mol of gas at 300 K in 10.0 L. P = nRT / V = 2.00 x 8.314 x 300 / 10.0 = 498.8 atm",
+          "line-2": "Heated to 450 K at constant volume: P2 = P1 x T1 / T2 = 498.8 x 300 / 450 = 332.5 atm"
+        },
+        "rubric": {
+          "rubric_id": "nb-r20",
+          "version": "nb-v1",
+          "course_id": "CHM120",
+          "assignment_id": "nb-a20",
+          "criteria": [
+            {
+              "criterion_id": "C1",
+              "description": "Ideal gas law (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) rearranges to P = nRT / V [4 pts]; (b) uses R = 0.08206 L atm/(mol K) to get 4.92 atm [6 pts].",
+              "maximum": 10.0
+            },
+            {
+              "criterion_id": "C2",
+              "description": "Heating at constant volume (10 pts). Each component is all-or-nothing and the score is the sum of the components earned: (a) uses P2 = P1 x T2 / T1 [6 pts]; (b) gets P2 = 7.39 atm (within 0.02 atm) [4 pts].",
+              "maximum": 10.0
+            }
+          ]
+        }
+      },
+      "reference_breakdown": {
+        "C1": [
+          {
+            "component": "a",
+            "anchor": "rearranges to P = nRT / V",
+            "points": 4.0,
+            "earned": true,
+            "evidence_refs": [
+              "line-1"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "uses R = 0.08206 L atm/(mol K) to get 4.92 atm",
+            "points": 6.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-1"
+            ]
+          }
+        ],
+        "C2": [
+          {
+            "component": "a",
+            "anchor": "uses P2 = P1 x T2 / T1",
+            "points": 6.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-2"
+            ]
+          },
+          {
+            "component": "b",
+            "anchor": "gets P2 = 7.39 atm (within 0.02 atm)",
+            "points": 4.0,
+            "earned": false,
+            "evidence_refs": [
+              "line-2"
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "C1": 4.0,
+        "C2": 0.0
+      },
+      "reference_total": 4.0,
+      "maximum_total": 20.0,
+      "reference_normalized": 20.0,
+      "reference_rationale": "C1 (a) earned, (b) not earned -> 4/10; C2 (a) not earned, (b) not earned -> 0/10. Total 4/20."
+    }
+  ]
+}
