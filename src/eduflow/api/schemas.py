@@ -17,7 +17,7 @@ class TeachingAnswer(BaseModel):
 
     @field_validator("key_points", mode="after")
     @classmethod
-    def key_points_must_be_unique(cls, value: list[str]) -> list[str]:
+    def key_points_must_contain_text(cls, value: list[str]) -> list[str]:
         for point in value:
             if not point.strip():
                 raise ValueError("key_points must contain non-whitespace text")

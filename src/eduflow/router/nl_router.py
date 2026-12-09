@@ -7,7 +7,9 @@ from time import monotonic
 import httpx
 from pydantic import ValidationError
 
-from eduflow.api.model_client import InvalidModelResponseError, log_usage, request_model_turn
+from eduflow.api.model_client import (
+    InvalidModelResponseError, configured_model_name, log_usage, request_model_turn,
+)
 from eduflow.api.schemas import TokenUsage
 from eduflow.orchestration.budget import effective_model_timeout
 
@@ -50,7 +52,11 @@ _SYSTEM_PROMPT = (
 
 def _resolve_router_config(correlation_id: str) -> tuple[str, str, float, float, bool | None]:
     base_url = os.environ.get("EDUFLOW_OLLAMA_URL", "http://127.0.0.1:11434")
-    model = os.environ.get("EDUFLOW_MODEL", "").strip()
+    # Share the startup check's resolution so a cloud-only configuration (no EDUFLOW_MODEL) still routes.
+    try:
+        model = configured_model_name()
+    except (RuntimeError, InvalidModelResponseError):
+        model = ""
     if not model:
         raise RouterError("MODEL_SERVICE_FAILED", correlation_id=correlation_id)
     try:
@@ -61,8 +67,8 @@ def _resolve_router_config(correlation_id: str) -> tuple[str, str, float, float,
         configured_timeout = 30.0
     try:
         call_timeout = effective_model_timeout(configured_timeout)
-    except httpx.TimeoutException:
-        raise RouterError("MODEL_TIMEOUT", correlation_id=correlation_id) from None
+    except httpx.TimeoutException as error:
+        raise RouterError("MODEL_TIMEOUT", correlation_id=correlation_id) from error
     think = False if model.split(":")[0] == "qwen3.5" else None
     return base_url, model, configured_timeout, call_timeout, think
 
@@ -118,15 +124,15 @@ async def classify_natural_language_request(request: TaskRequest) -> RouterDecis
         decision = _parse_router_decision(payload)
         status = "success" if decision.disposition == "DISPATCH" else "clarification_required"
         return decision
-    except httpx.TimeoutException:
+    except httpx.TimeoutException as error:
         status = "timeout"
-        raise RouterError("MODEL_TIMEOUT", correlation_id=request.correlation_id) from None
-    except (httpx.RequestError, httpx.HTTPStatusError):
+        raise RouterError("MODEL_TIMEOUT", correlation_id=request.correlation_id) from error
+    except (httpx.RequestError, httpx.HTTPStatusError) as error:
         status = "service_failed"
-        raise RouterError("MODEL_SERVICE_FAILED", correlation_id=request.correlation_id) from None
-    except (InvalidModelResponseError, ValidationError, ValueError, KeyError, TypeError):
+        raise RouterError("MODEL_SERVICE_FAILED", correlation_id=request.correlation_id) from error
+    except (InvalidModelResponseError, ValidationError, ValueError, KeyError, TypeError) as error:
         status = "invalid_output"
-        raise RouterError("INVALID_MODEL_OUTPUT", correlation_id=request.correlation_id) from None
+        raise RouterError("INVALID_MODEL_OUTPUT", correlation_id=request.correlation_id) from error
     finally:
         log_usage(
             request_id=request.request_id,

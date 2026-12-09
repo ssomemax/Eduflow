@@ -6,7 +6,9 @@ import httpx
 from eduflow.api.model_client import InvalidModelResponseError
 from eduflow.orchestration.model_budget import ReviewReason
 
-from .grading_judge import evaluation_issues, judge_input, judge_schema
+from .grading_judge import (
+    DeductionMismatchError, deduction_mismatches, evaluation_issues, judge_input, judge_schema,
+)
 from .specialist_runtime import WorkerSession, bounded_integer
 from .specialist_schemas import (
     CriterionJudgment, EvaluationResult, GradingDraft, GradingOutcome, GradingRequest,
@@ -87,18 +89,32 @@ async def _request_draft(run, client, request, attempt, latest, corrections) -> 
     return draft
 
 
+ARITHMETIC_RETRY_LIMIT = 1
+
+
 async def _judge_draft(
     run: WorkerSession, client: httpx.AsyncClient, request: GradingRequest,
-    draft: GradingResult, attempt: int, response_schema: dict,
+    draft: GradingResult, attempt: int, response_schema: dict, retry_state: dict[str, int],
 ) -> tuple[EvaluationResult, list[str]]:
-    evaluation = await run.call(
-        client, "grading evaluation", EvaluationResult, judge_input(request, draft), response_schema=response_schema,
-    )
-    try:
-        corrections = evaluation_issues(evaluation, request, draft)
-    except InvalidModelResponseError as error:
-        run.reject_output("semantic", EvaluationResult, error=error)
-        raise
+    correction = None
+    while True:
+        evaluation = await run.call(
+            client, "grading evaluation", EvaluationResult, judge_input(request, draft, correction),
+            response_schema=response_schema,
+        )
+        try:
+            corrections = evaluation_issues(evaluation, request, draft)
+            break
+        except InvalidModelResponseError as error:
+            run.reject_output("semantic", EvaluationResult, error=error)
+            # One bounded self-correction per run, only for deduction arithmetic. The re-answer goes through
+            # the same deterministic validation; a second failure (of any kind) fails closed.
+            mismatches = deduction_mismatches(evaluation, request) if isinstance(error, DeductionMismatchError) else []
+            if not mismatches or retry_state["arithmetic"] >= ARITHMETIC_RETRY_LIMIT:
+                raise
+            retry_state["arithmetic"] += 1
+            correction = mismatches
+            run.event("EVALUATION_ARITHMETIC_RETRY", {"attempt": attempt, "criteria": mismatches})
     run.event("EVALUATION", {"attempt": attempt, "evaluation": evaluation.model_dump()})
     return evaluation, corrections + evaluation.suggested_corrections
 
@@ -126,7 +142,9 @@ async def run_grading(
     corrections: list[str] = []
     rejected: set[tuple] = set()
     response_schema = judge_schema(request)
-    with WorkerSession(db_path, "ASSIGNMENT_GRADING", request, run_id, max_attempts * 2) as run:
+    retry_state = {"arithmetic": 0}
+    call_limit = max_attempts * 2 + ARITHMETIC_RETRY_LIMIT
+    with WorkerSession(db_path, "ASSIGNMENT_GRADING", request, run_id, call_limit) as run:
         async with httpx.AsyncClient(timeout=run.timeout) as client:
             for attempt in range(1, max_attempts + 1):
                 draft = await _request_draft(run, client, request, attempt, latest, corrections)
@@ -136,7 +154,9 @@ async def run_grading(
                     corrections = [str(error)]
                     run.event("RULE_FAILURE", {"attempt": attempt, "issues": corrections})
                     continue
-                evaluation, corrections = await _judge_draft(run, client, request, latest, attempt, response_schema)
+                evaluation, corrections = await _judge_draft(
+                    run, client, request, latest, attempt, response_schema, retry_state,
+                )
                 if not corrections:
                     return _grading_outcome(run, "EVALUATION_PASSED", latest)
                 run.event("REFLECTION", {

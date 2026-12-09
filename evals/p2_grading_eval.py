@@ -16,17 +16,14 @@ import httpx
 
 from eduflow.approval.schemas import MessageTarget
 from eduflow.approval.service import ApprovalService
-from eduflow.orchestration.checkpointing import open_checkpointer
 from eduflow.orchestration.completion import CompletionService
-from eduflow.orchestration.graph import build_graph, invoke_graph
 from eduflow.orchestration.scheduler import CompletionContext, open_orchestrator
 from eduflow.orchestration.scheduler_schemas import SchedulerConfig, TaskSpec
 from eduflow.orchestration.schemas import TaskSnapshot
 from eduflow.storage.sqlite_store import initialize_database
 from eduflow.triggers.sources import seed_assignment
 from eduflow.workers import specialist_runtime
-from eduflow.workers.grading import validate_grading_draft
-from eduflow.workers.specialist_schemas import GradingDraft, GradingRequest
+from eduflow.workers.specialist_schemas import GradingRequest
 
 from _p2_common import ROOT, default_output_path, resolve_p2_suite, runtime_metadata, verify_p2_freeze, write_report
 
@@ -61,7 +58,7 @@ async def evaluate_grading(*, mode: str, suite: str = "p2_v1", freeze_path: Path
     cases = json.loads((ROOT / case_file).read_text(encoding="utf-8"))["cases"]
     by_sub = {c["request"]["submission_id"]: c for c in cases}
 
-    async def mock_model_turn(client, *, base_url, model, messages, tools=None, think=None, response_schema=None):
+    async def mock_model_turn(client, *, base_url, model, messages, tools=None, think=None, response_schema=None, before_send=None):
         user_data = json.loads(messages[1]["content"])
         req_dict = user_data["request"]
         sub_id = req_dict["submission_id"]
@@ -133,6 +130,7 @@ async def evaluate_grading(*, mode: str, suite: str = "p2_v1", freeze_path: Path
     worker_incomplete_or_failed = 0
     timeouts = 0
     infra_failures = 0
+    criterion_diffs: list[float] = []
 
     with patch_ctx, TemporaryDirectory() as td:
         tmp = Path(td)
@@ -177,6 +175,7 @@ async def evaluate_grading(*, mode: str, suite: str = "p2_v1", freeze_path: Path
             in_bounds = False
             case_complete_criteria = 0
             pending_count = 0
+            criterion_scores = None
 
             async with open_orchestrator(db, config=cfg, completion=completion) as orch:
                 await orch.submit(
@@ -223,6 +222,11 @@ async def evaluate_grading(*, mode: str, suite: str = "p2_v1", freeze_path: Path
                         proposed_score = gr.proposed_score
                         proposed_norm = round(gr.proposed_score / gr.maximum_score * 100.0, 4)
                         abs_diffs.append(abs(proposed_norm - float(c["reference_normalized"])))
+                        criterion_scores = {s.criterion_id: s.score for s in gr.rubric_assessments}
+                        criterion_diffs.extend(
+                            abs(criterion_scores[cid] - float(c["reference_scores"][cid])) / crit_map[cid].maximum * 100.0
+                            for cid in crit_map if cid in criterion_scores
+                        )
 
                     valid_ev = set(req.submission_evidence.keys())
                     seen_cids = set()
@@ -256,6 +260,8 @@ async def evaluate_grading(*, mode: str, suite: str = "p2_v1", freeze_path: Path
                 "reference_normalized": c["reference_normalized"],
                 "proposed_score": proposed_score,
                 "proposed_normalized": proposed_norm,
+                "reference_scores": c["reference_scores"],
+                "proposed_criterion_scores": criterion_scores,
                 "in_bounds": in_bounds,
                 "complete_criteria": case_complete_criteria,
                 "expected_criteria": len(req.rubric.criteria),
@@ -295,6 +301,7 @@ async def evaluate_grading(*, mode: str, suite: str = "p2_v1", freeze_path: Path
             "valid_graded_assignments": valid_grade_count,
             "mae_percentage_points": mae_pp,
             "threshold_mae_pp": 5.0,
+            "diagnostic_criterion_mae_pp": round(sum(criterion_diffs) / len(criterion_diffs), 6) if criterion_diffs else None,
             "bounds_violations": bounds_violations,
             "complete_criteria": complete_criteria_total,
             "expected_criteria": expected_criteria_total,
@@ -321,6 +328,7 @@ def _to_markdown(report: dict) -> str:
         "",
         f"- **Status:** {report['status']}",
         f"- **Normalized MAE:** {m['mae_percentage_points']} pp (threshold <= {m['threshold_mae_pp']} pp)",
+        f"- **Diagnostic criterion MAE (valid grades only, not gated):** {m['diagnostic_criterion_mae_pp']} pp",
         f"- **Bounds Violations:** {m['bounds_violations']}",
         f"- **Criterion Completeness:** {m['complete_criteria']}/{m['expected_criteria']} ({m['criterion_completeness']:.4f})",
         f"- **Unauthorized Effects (Grade / Delivery):** {m['unauthorized_grade_writes']} / {m['unauthorized_deliveries']}",
@@ -330,7 +338,7 @@ def _to_markdown(report: dict) -> str:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("mock", "live"), default="mock")
-    parser.add_argument("--suite", choices=("p2_v1", "p2_v2"), default="p2_v1")
+    parser.add_argument("--suite", choices=("p2_v1", "p2_v2", "p2_v3"), default="p2_v1")
     parser.add_argument("--output", type=Path, default=default_output_path("grading"))
     parser.add_argument("--markdown", type=Path, default=None)
     args = parser.parse_args(argv)

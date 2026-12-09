@@ -81,6 +81,14 @@ def _replacement_for_decision(conn, decision_id: str) -> str | None:
     return row["replacement_approval_id"] if row is not None else None
 
 
+def _decision_replay_conflicts(conn, decision: ApprovalDecision, command: DecisionInput) -> bool:
+    """A stored decision replays a command only if it was not superseded and matches it exactly."""
+    return (
+        _replacement_for_decision(conn, decision.decision_id) is not None
+        or decision.model_dump(include=set(DecisionInput.model_fields)) != command.model_dump()
+    )
+
+
 def _find_receipt(conn, action_id: str) -> ExecutionReceipt | None:
     row = conn.execute(
         "SELECT * FROM approval_execution_receipts WHERE action_id = ?", (action_id,),
@@ -310,10 +318,7 @@ class ApprovalService:
         with self._write() as conn:
             replay = _decision_for_key(conn, principal.reviewer_id, command.idempotency_key)
             if replay is not None:
-                if (
-                    _replacement_for_decision(conn, replay.decision_id) is not None
-                    or replay.model_dump(include=set(DecisionInput.model_fields)) != command.model_dump()
-                ):
+                if _decision_replay_conflicts(conn, replay, command):
                     raise ApprovalServiceError("IDEMPOTENCY_CONFLICT")
                 return replay
             approval = _load_approval(conn, command.approval_id)
@@ -371,7 +376,11 @@ class ApprovalService:
             raise
 
     @staticmethod
-    def _execute_approved(conn, approval: ApprovalRequest) -> ExecutionReceipt:
+    def execution_gate(conn, approval: ApprovalRequest) -> str:
+        """Every read-only check execution makes before writing; returns the approving decision ID.
+
+        Shared with the workspace pre-check so a dry run can never drift from the real gate.
+        """
         if approval.status == "PENDING_APPROVAL":
             raise ApprovalServiceError("APPROVAL_REQUIRED")
         if approval.status != "APPROVED":
@@ -382,12 +391,16 @@ class ApprovalService:
         """, (approval.decision_id, approval.approval_id, approval.action_id, approval.correlation_id)).fetchone()
         if decision is None:
             raise ApprovalServiceError("INVALID_APPROVAL_STATE")
-
         validate_target(conn, approval.proposal)
+        return decision["decision_id"]
+
+    @staticmethod
+    def _execute_approved(conn, approval: ApprovalRequest) -> ExecutionReceipt:
+        decision_id = ApprovalService.execution_gate(conn, approval)
         now = _now()
         effect = apply_effect(conn, approval.proposal, now.isoformat())
         receipt = ExecutionReceipt(
-            action_id=approval.action_id, approval_id=approval.approval_id, decision_id=decision["decision_id"],
+            action_id=approval.action_id, approval_id=approval.approval_id, decision_id=decision_id,
             correlation_id=approval.correlation_id, executed_at=now, effect=effect,
         )
         conn.execute("""
@@ -414,9 +427,10 @@ class ApprovalService:
             raise ApprovalServiceError("EXECUTION_OUTCOME_UNKNOWN") from None
 
     def _audit_failed_execution(self, approval: ApprovalRequest | None, code: str) -> None:
-        if approval is not None:
-            try:
-                with self._write() as conn:
-                    _audit(conn, approval, "EXECUTION_FAILED", _now(), code)
-            except ApprovalServiceError:
-                pass  # Preserve the underlying safe error if storage is still unavailable.
+        if approval is None:
+            return
+        try:
+            with self._write() as conn:
+                _audit(conn, approval, "EXECUTION_FAILED", _now(), code)
+        except ApprovalServiceError:
+            pass  # Preserve the underlying safe error if storage is still unavailable.

@@ -27,7 +27,6 @@ from .dispatch import (
     ClaimKind,
     DispatchOutcome,
     DispatchStatus,
-    LocalAssignmentDispatcher,
     OrchestratorTriggerDispatcher,
     open_dispatch_connection,
 )

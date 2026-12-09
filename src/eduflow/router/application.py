@@ -65,8 +65,8 @@ def operator_config() -> OperatorConfig | None:
         raise RouterError("PERSISTENCE_UNAVAILABLE")
     try:
         validated = _ID.validate_python(actor_id, strict=True)
-    except ValidationError:
-        raise RouterError("PERSISTENCE_UNAVAILABLE") from None
+    except ValidationError as error:
+        raise RouterError("PERSISTENCE_UNAVAILABLE") from error
     return OperatorConfig(actor_id=validated, token=token)
 
 
@@ -204,8 +204,8 @@ def _resolve_submission_ref(
             submission_evidence=json.loads(rev_row["evidence_json"]),
             rubric=rubric,
         )
-    except (ValidationError, ValueError):
-        raise RouterError("PERSISTENCE_UNAVAILABLE") from None
+    except (ValidationError, ValueError) as error:
+        raise RouterError("PERSISTENCE_UNAVAILABLE") from error
     recipient = _lookup_recipient(conn, ref.submission_id, revision)
     return grading_req, recipient
 
@@ -358,21 +358,19 @@ def read_task_status_from_db(db_path: Path, task_id: str) -> TaskInspectionRespo
     """Read durable task status without acquiring single-owner scheduler locks."""
     try:
         validated_id = _ID.validate_python(task_id, strict=True)
-    except ValidationError:
-        raise RouterError("INVALID_INPUT") from None
+    except ValidationError as error:
+        raise RouterError("INVALID_INPUT") from error
     if not db_path.exists():
         raise RouterError("NOT_FOUND")
     try:
         with closing(_connect_ro(db_path)) as conn:
             return _read_task_inspection(conn, validated_id)
-    except RouterError:
-        raise
     except sqlite3.OperationalError as error:
         if "no such table" in str(error).lower():
-            raise RouterError("NOT_FOUND") from None
-        raise RouterError("PERSISTENCE_UNAVAILABLE") from None
-    except sqlite3.Error:
-        raise RouterError("PERSISTENCE_UNAVAILABLE") from None
+            raise RouterError("NOT_FOUND") from error
+        raise RouterError("PERSISTENCE_UNAVAILABLE") from error
+    except sqlite3.Error as error:
+        raise RouterError("PERSISTENCE_UNAVAILABLE") from error
 
 
 class InteractiveApplication:
@@ -426,10 +424,8 @@ class InteractiveApplication:
                 if row["payload_sha256"] != payload_hash:
                     raise RouterError("IDEMPOTENCY_CONFLICT", correlation_id=row["correlation_id"])
                 return _read_request_response(conn, row, replayed=True)
-        except RouterError:
-            raise
-        except sqlite3.Error:
-            raise RouterError("PERSISTENCE_UNAVAILABLE") from None
+        except sqlite3.Error as error:
+            raise RouterError("PERSISTENCE_UNAVAILABLE") from error
 
     def _resolve_grading_inputs_sync(
         self,
@@ -456,10 +452,8 @@ class InteractiveApplication:
                     )
                     resolved[item.submission_id] = (item, recipient)
                 return resolved
-        except RouterError:
-            raise
-        except sqlite3.Error:
-            raise RouterError("PERSISTENCE_UNAVAILABLE", correlation_id=request.correlation_id) from None
+        except sqlite3.Error as error:
+            raise RouterError("PERSISTENCE_UNAVAILABLE", correlation_id=request.correlation_id) from error
 
     def _build_dispatch_bundle(
         self,
@@ -539,8 +533,8 @@ class InteractiveApplication:
                             context_version="v1",
                             context={"topic": item.lesson_topic or request.text},
                         )
-                    except ValidationError:
-                        raise RouterError("INVALID_MODEL_OUTPUT", correlation_id=request.correlation_id) from None
+                    except ValidationError as error:
+                        raise RouterError("INVALID_MODEL_OUTPUT", correlation_id=request.correlation_id) from error
                 append_item("LESSON_PREPARATION", lesson_req, None)
 
         return bundle
@@ -563,8 +557,8 @@ class InteractiveApplication:
                 parsed = body
             else:
                 parsed = InteractiveRequestBody.model_validate(body)
-        except ValidationError:
-            raise RouterError("INVALID_INPUT") from None
+        except ValidationError as error:
+            raise RouterError("INVALID_INPUT") from error
 
         if parsed.actor_id is not None and parsed.actor_id != actor_id:
             raise RouterError("FORBIDDEN")
@@ -607,10 +601,10 @@ class InteractiveApplication:
                 decision = RouterDecision.model_validate(decision)
         except RouterError:
             raise
-        except ValidationError:
-            raise RouterError("INVALID_MODEL_OUTPUT", correlation_id=task_request.correlation_id) from None
-        except Exception:
-            raise RouterError("MODEL_SERVICE_FAILED", correlation_id=task_request.correlation_id) from None
+        except ValidationError as error:
+            raise RouterError("INVALID_MODEL_OUTPUT", correlation_id=task_request.correlation_id) from error
+        except Exception as error:
+            raise RouterError("MODEL_SERVICE_FAILED", correlation_id=task_request.correlation_id) from error
 
         bundle = self._build_dispatch_bundle(task_request, decision, grading_by_submission)
         worker_types = [spec.worker_type for spec, _, _ in bundle]
@@ -730,8 +724,8 @@ class InteractiveApplication:
                         )
                     except ApprovalServiceError as error:
                         if error.code == "INVALID_TASK_SPEC":
-                            raise RouterError("INVALID_TASK_SPEC", correlation_id=task_request.correlation_id) from None
-                        raise RouterError("PERSISTENCE_UNAVAILABLE", correlation_id=task_request.correlation_id) from None
+                            raise RouterError("INVALID_TASK_SPEC", correlation_id=task_request.correlation_id) from error
+                        raise RouterError("PERSISTENCE_UNAVAILABLE", correlation_id=task_request.correlation_id) from error
                     completion_ctx = CompletionContext(
                         thread_id=thread_id,
                         correlation_id=task_request.correlation_id,
@@ -784,8 +778,8 @@ class InteractiveApplication:
         self.authorize(token)
         try:
             validated_id = _ID.validate_python(task_id, strict=True)
-        except ValidationError:
-            raise RouterError("INVALID_INPUT") from None
+        except ValidationError as error:
+            raise RouterError("INVALID_INPUT") from error
         await self.orchestrator.drain_post_complete()
 
         def read_sync() -> TaskInspectionResponse:
@@ -793,10 +787,8 @@ class InteractiveApplication:
                 initialize_database(self.db_path)
                 with closing(_connect_rw(self.db_path)) as conn:
                     return _read_task_inspection(conn, validated_id)
-            except RouterError:
-                raise
-            except sqlite3.Error:
-                raise RouterError("PERSISTENCE_UNAVAILABLE") from None
+            except sqlite3.Error as error:
+                raise RouterError("PERSISTENCE_UNAVAILABLE") from error
 
         return await asyncio.to_thread(read_sync)
 

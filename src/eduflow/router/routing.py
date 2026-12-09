@@ -30,8 +30,8 @@ def route_request(state, router: Callable = classify_request):
     request = GraphRequest.model_validate(state["request"])
     try:
         decision = RoutingDecision.model_validate(router(request))
-    except ValidationError:
-        raise RoutingProtocolError("Router returned an invalid decision") from None
+    except ValidationError as error:
+        raise RoutingProtocolError("Router returned an invalid decision") from error
     if decision.intent != "UNKNOWN" and classify_request(request).intent == "UNKNOWN":
         raise RoutingProtocolError("Router must clarify ambiguous input scopes")
     if decision.intent != "UNKNOWN" and decision.intent != request.intent:

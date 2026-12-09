@@ -321,7 +321,8 @@ class _QARun:
         self.intent = classify_qa_intent(message)
         self.use_documents = retrieve is not None and self.intent == "document"
         self.max_turns = MAX_TOOL_ROUNDS if self.use_documents else max_turns
-        self.model = os.environ["EDUFLOW_MODEL"]
+        # Cloud providers resolve their own model; only Ollama requires EDUFLOW_MODEL (validated at startup).
+        self.model = os.environ.get("EDUFLOW_MODEL", "")
         self.base_url = os.environ.get("EDUFLOW_OLLAMA_URL", "http://127.0.0.1:11434")
         self.timeout = float(os.environ.get("EDUFLOW_MODEL_TIMEOUT_SECONDS", "30"))
         self.budget = RunBudget()
@@ -365,10 +366,14 @@ class _QARun:
             client.timeout = httpx.Timeout(call_timeout)
         self.turn_usage.append(TokenUsage(input_tokens=None, output_tokens=None))
         think = False if self.retrieve is not None and self.model.split(":")[0] == "qwen3.5" else None
-        payload, usage = await request_model_turn(
-            client, base_url=self.base_url, model=self.model, messages=self.messages,
-            tools=TOOL_DEFINITIONS, think=think,
-        )
+        try:
+            payload, usage = await request_model_turn(
+                client, base_url=self.base_url, model=self.model, messages=self.messages,
+                tools=TOOL_DEFINITIONS, think=think, before_send=self.budget.check_cloud_send,
+            )
+        except ReviewRequired:
+            self.turn_usage.pop()  # refused before sending: nothing was billed
+            raise
         self.turn_usage[-1] = usage
         self.budget.record(usage)
         assistant = payload.get("message")

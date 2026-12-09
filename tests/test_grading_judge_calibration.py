@@ -128,7 +128,8 @@ async def test_invalid_deduction_points_fail_closed(tmp_path, monkeypatch, pinne
         "rubric_anchor": "Show the method", "points": points,
         "evidence": {"kind": "observed", "refs": ["method"]},
     })
-    set_replies(monkeypatch, labeled_draft(score=score), judge)
+    # An arithmetic mismatch earns one bounded re-answer; repeating the defect still fails closed.
+    set_replies(monkeypatch, labeled_draft(score=score), judge, judge)
 
     with pytest.raises(InvalidModelResponseError):
         await run_grading(pinned_request, db_path=tmp_path / "invalid-points.sqlite", max_attempts=1)
@@ -152,9 +153,11 @@ async def test_invalid_judge_approvals_fail_closed(tmp_path, monkeypatch, pinned
         deduction["evidence"]["refs"] = ["invented-key"]
     else:
         del judge["criterion_judgments"]
-    set_replies(monkeypatch, labeled_draft(score=6.0), judge)
+    # Only "math" earns the bounded arithmetic re-answer; the repeated defect still fails closed.
+    calls = set_replies(monkeypatch, labeled_draft(score=6.0), judge, judge)
     with pytest.raises(InvalidModelResponseError):
         await run_grading(pinned_request, db_path=tmp_path / "grade.sqlite", max_attempts=1)
+    assert len(calls) == (3 if defect == "math" else 2)
 
 
 @pytest.mark.asyncio
@@ -180,3 +183,51 @@ async def test_incomplete_draft_is_not_completed_by_the_judge(tmp_path, monkeypa
     calls = set_replies(monkeypatch, incomplete)
     outcome = await run_grading(pinned_request, db_path=tmp_path / "incomplete.sqlite", max_attempts=1)
     assert (outcome.status, outcome.result, len(calls)) == ("incomplete", None, 1)
+
+
+def _mismatched_judgment():
+    judge = labeled_judgment(score=6.0)
+    judge["criterion_judgments"][0]["deductions"][0]["points"] = 1.0
+    return judge
+
+
+@pytest.mark.asyncio
+async def test_deduction_mismatch_gets_one_corrective_reanswer(tmp_path, monkeypatch, pinned_request):
+    calls = set_replies(monkeypatch, labeled_draft(score=6.0), _mismatched_judgment(), labeled_judgment(score=6.0))
+
+    outcome = await run_grading(pinned_request, db_path=tmp_path / "retry.sqlite", max_attempts=1)
+
+    assert (outcome.status, outcome.result.proposed_score, len(calls)) == ("proposed", 8.0, 3)
+    first, retry = (json.loads(call["messages"][1]["content"]) for call in calls[1:])
+    assert "arithmetic_correction" not in first
+    assert retry["arithmetic_correction"]["criteria"] == [{
+        "criterion_id": "method", "maximum": 8.0, "score": 6.0, "deducted_points": 1.0, "required_deduction": 2.0,
+    }]
+    assert retry["draft"] == first["draft"] and retry["instruction"] == first["instruction"]
+
+
+@pytest.mark.asyncio
+async def test_arithmetic_reanswer_with_another_defect_fails_closed(tmp_path, monkeypatch, pinned_request):
+    other = labeled_judgment(score=6.0)
+    other["criterion_judgments"][0]["deductions"][0]["rubric_anchor"] = "A requirement absent from the rubric"
+    calls = set_replies(monkeypatch, labeled_draft(score=6.0), _mismatched_judgment(), other)
+
+    with pytest.raises(InvalidModelResponseError, match="rubric anchor"):
+        await run_grading(pinned_request, db_path=tmp_path / "other.sqlite", max_attempts=1)
+    assert len(calls) == 3
+
+
+@pytest.mark.asyncio
+async def test_arithmetic_reanswer_is_limited_to_once_per_run(tmp_path, monkeypatch, pinned_request):
+    rejection = labeled_judgment(score=6.0)
+    rejection.update(passed=False, issues=["Add a check of the result."])
+    calls = set_replies(
+        monkeypatch,
+        labeled_draft(score=6.0), _mismatched_judgment(), rejection,
+        labeled_draft(score=6.0, wording="Shows the sum. Check the result."), _mismatched_judgment(),
+        labeled_judgment(score=6.0),
+    )
+
+    with pytest.raises(InvalidModelResponseError, match="deduction points"):
+        await run_grading(pinned_request, db_path=tmp_path / "once.sqlite", max_attempts=2)
+    assert len(calls) == 5

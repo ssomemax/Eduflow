@@ -36,6 +36,14 @@ def _recipient_scope(target: MessageTarget):
     return target.student_id, target.course_id, target.recipient_id, target.recipient_kind
 
 
+def _require_approved_recipient(conn: Connection, target: MessageTarget) -> None:
+    if not conn.execute("""
+        SELECT 1 FROM approved_synthetic_recipients
+        WHERE (student_id, course_id, recipient_id, recipient_kind) = (?, ?, ?, ?)
+    """, _recipient_scope(target)).fetchone():
+        raise ApprovalServiceError("STALE_TARGET")
+
+
 def _validate_risk_message(conn: Connection, target: MessageTarget, pre: RiskMessagePreconditions) -> None:
     row = conn.execute(
         """
@@ -52,14 +60,7 @@ def _validate_risk_message(conn: Connection, target: MessageTarget, pre: RiskMes
     ).fetchone()
     if row is None:
         raise ApprovalServiceError("RISK_AUTHORITY_UNAVAILABLE")
-    if not conn.execute(
-        """
-        SELECT 1 FROM approved_synthetic_recipients
-        WHERE (student_id, course_id, recipient_id, recipient_kind) = (?, ?, ?, ?)
-        """,
-        _recipient_scope(target),
-    ).fetchone():
-        raise ApprovalServiceError("STALE_TARGET")
+    _require_approved_recipient(conn, target)
     if (
         (row["student_id"], row["course_id"]) != (target.student_id, target.course_id)
         or row["current_case_revision"] != pre.case_revision
@@ -92,11 +93,7 @@ def _validate_message(conn, proposal):
     if isinstance(pre, RiskMessagePreconditions):
         _validate_risk_message(conn, target, pre)
         return
-    if not conn.execute("""
-        SELECT 1 FROM approved_synthetic_recipients
-        WHERE (student_id, course_id, recipient_id, recipient_kind) = (?, ?, ?, ?)
-    """, _recipient_scope(target)).fetchone():
-        raise ApprovalServiceError("STALE_TARGET")
+    _require_approved_recipient(conn, target)
     if isinstance(pre, SubmissionVersion):
         _submission(conn, proposal, pre)
     elif isinstance(pre, LessonMessagePreconditions):

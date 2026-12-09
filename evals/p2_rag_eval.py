@@ -14,7 +14,6 @@ from unittest.mock import patch
 import httpx
 import numpy as np
 
-from eduflow.api import model_client
 from eduflow.api.schemas import TokenUsage
 from eduflow.retrieval.corpus import load_corpus
 from eduflow.retrieval.index import IndexSettings, RetrievalError, build_index, retrieve_documents
@@ -157,7 +156,7 @@ async def evaluate_rag(*, mode: str, freeze_path: Path | None = None) -> dict:
         original_post = httpx.AsyncClient.post
         provider_url = os.environ.get("EDUFLOW_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/") + "/api/chat"
 
-        async def mock_turn(client, *, base_url, model, messages, tools=None, think=None, response_schema=None):
+        async def mock_turn(client, *, base_url, model, messages, tools=None, think=None, response_schema=None, before_send=None):
             payload = json.loads(messages[1]["content"])
             question = payload["question"]
             case = query_map[question]

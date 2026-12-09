@@ -1,19 +1,18 @@
 """FastAPI entry point for the Day 01 chat exercise."""
-from .schemas import ChatResponse
 from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
-from pathlib import Path
-import os
-from uuid import uuid4
-import httpx
 import logging
-from .model_client import usage_logger
-from .model_client import InvalidModelResponseError, validate_model_config
+import os
+from pathlib import Path
+from uuid import uuid4
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+import httpx
 from pydantic import BaseModel, Field
+
 from eduflow.approval.application import ErrorDetail, open_approval_application, reviewer_config
 from eduflow.credentials import role_credentials_are_distinct
 from eduflow.orchestration.checkpointing import open_checkpointer
@@ -28,10 +27,14 @@ from eduflow.router.errors import RouterError
 from eduflow.triggers.application import event_source_config, open_trigger_application
 from eduflow.triggers.errors import TriggerError
 from eduflow.workers.qa import ToolExecutionError, run_qa
+
 from .approvals import router as approvals_router
+from .model_client import InvalidModelResponseError, usage_logger, validate_model_config
 from .requests import OperatorCredentials, interactive_error_response, router as requests_router
+from .schemas import ChatResponse
 from .triggers import router as triggers_router
 from .workspace import router as workspace_router
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -50,6 +53,7 @@ async def lifespan(_app: FastAPI):
             settings=IndexSettings(max_tokens=embedder.max_tokens),
             min_similarity=-1.0,
         )
+    retrieve = getattr(_app.state, "document_retriever", None)
 
     handler = logging.StreamHandler()
     handler.setFormatter(logging.Formatter("%(message)s"))
@@ -59,6 +63,11 @@ async def lifespan(_app: FastAPI):
 
     try:
         async with AsyncExitStack() as resources:
+
+            def expose(name: str, value: object) -> None:
+                setattr(_app.state, name, value)
+                resources.callback(delattr, _app.state, name)
+
             checkpoint_path = os.environ.get("EDUFLOW_CHECKPOINT_DB")
             business_path = Path(os.environ.get("EDUFLOW_BUSINESS_DB", "data/eduflow.db"))
             reviewer = reviewer_config()
@@ -67,129 +76,90 @@ async def lifespan(_app: FastAPI):
             if not role_credentials_are_distinct(reviewer, operator, event_source):
                 raise TriggerError("PERSISTENCE_UNAVAILABLE")
             if reviewer is not None:
-                orchestrator = AsyncOrchestrator(
-                    business_path,
-                    retrieve=getattr(_app.state, "document_retriever", None),
-                )
+                orchestrator = AsyncOrchestrator(business_path, retrieve=retrieve)
                 resources.callback(orchestrator.release_owner_lock)
                 application = await resources.enter_async_context(open_approval_application(
                     business_path=business_path, checkpoint_path=checkpoint_path, reviewer=reviewer,
-                    retrieve=getattr(_app.state, "document_retriever", None),
-                    orchestrator=orchestrator,
+                    retrieve=retrieve, orchestrator=orchestrator,
                 ))
                 orchestrator.completion = application.workflow.completion
                 orchestrator.evidence_authority = application.workflow.completion.evidence_authority
-                _app.state.approval_application = application
-                _app.state.worker_graph = application.workflow.graph
-                resources.callback(delattr, _app.state, "approval_application")
-                resources.callback(delattr, _app.state, "worker_graph")
+                expose("approval_application", application)
+                expose("worker_graph", application.workflow.graph)
                 if event_source is not None:
-                    trigger_app = await resources.enter_async_context(open_trigger_application(
+                    expose("trigger_application", await resources.enter_async_context(open_trigger_application(
                         business_path=business_path, checkpoint_path=checkpoint_path,
                         event_source=event_source, workflow=application.workflow,
                         orchestrator=orchestrator,
-                    ))
-                    _app.state.trigger_application = trigger_app
-                    resources.callback(delattr, _app.state, "trigger_application")
+                    )))
                 if operator is not None:
-                    _app.state.interactive_application = InteractiveApplication(
+                    expose("interactive_application", InteractiveApplication(
                         business_path,
                         orchestrator=orchestrator,
                         operator=operator,
                         completion=application.workflow.completion,
                         workflow=application.workflow,
-                    )
-                    resources.callback(delattr, _app.state, "interactive_application")
+                    ))
                 await orchestrator.start()
-                _app.state.orchestrator = orchestrator
-                resources.callback(delattr, _app.state, "orchestrator")
+                expose("orchestrator", orchestrator)
                 resources.push_async_callback(orchestrator.shutdown)
             elif operator is not None:
-                orchestrator = AsyncOrchestrator(
-                    business_path,
-                    retrieve=getattr(_app.state, "document_retriever", None),
-                )
+                orchestrator = AsyncOrchestrator(business_path, retrieve=retrieve)
                 resources.callback(orchestrator.release_owner_lock)
                 if event_source is not None:
                     trigger_app = await resources.enter_async_context(open_trigger_application(
                         business_path=business_path, checkpoint_path=checkpoint_path,
-                        event_source=event_source, retrieve=getattr(_app.state, "document_retriever", None),
+                        event_source=event_source, retrieve=retrieve,
                         orchestrator=orchestrator,
                     ))
                     orchestrator.completion = trigger_app.dispatcher.workflow.completion
                     orchestrator.evidence_authority = trigger_app.dispatcher.workflow.completion.evidence_authority
-                    _app.state.trigger_application = trigger_app
-                    _app.state.worker_graph = trigger_app.dispatcher.workflow.graph
-                    resources.callback(delattr, _app.state, "trigger_application")
-                    resources.callback(delattr, _app.state, "worker_graph")
+                    expose("trigger_application", trigger_app)
+                    expose("worker_graph", trigger_app.dispatcher.workflow.graph)
                 elif checkpoint_path:
                     saver = await resources.enter_async_context(
                         open_checkpointer(checkpoint_path, business_path=business_path)
                     )
-                    _app.state.worker_graph = build_graph(
-                        db_path=business_path,
-                        retrieve=getattr(_app.state, "document_retriever", None),
-                        checkpointer=saver,
-                        orchestrator=orchestrator,
-                    )
-                    resources.callback(delattr, _app.state, "worker_graph")
+                    expose("worker_graph", build_graph(
+                        db_path=business_path, retrieve=retrieve, checkpointer=saver, orchestrator=orchestrator,
+                    ))
                 else:
-                    _app.state.worker_graph = build_graph(
-                        db_path=business_path,
-                        retrieve=getattr(_app.state, "document_retriever", None),
-                        orchestrator=orchestrator,
-                    )
-                    resources.callback(delattr, _app.state, "worker_graph")
-                _app.state.interactive_application = InteractiveApplication(
+                    expose("worker_graph", build_graph(
+                        db_path=business_path, retrieve=retrieve, orchestrator=orchestrator,
+                    ))
+                expose("interactive_application", InteractiveApplication(
                     business_path,
                     orchestrator=orchestrator,
                     operator=operator,
-                )
-                resources.callback(delattr, _app.state, "interactive_application")
+                ))
                 await orchestrator.start()
-                _app.state.orchestrator = orchestrator
-                resources.callback(delattr, _app.state, "orchestrator")
+                expose("orchestrator", orchestrator)
                 resources.push_async_callback(orchestrator.shutdown)
             elif event_source is not None:
-                orchestrator = AsyncOrchestrator(
-                    business_path,
-                    retrieve=getattr(_app.state, "document_retriever", None),
-                )
+                orchestrator = AsyncOrchestrator(business_path, retrieve=retrieve)
                 resources.callback(orchestrator.release_owner_lock)
                 trigger_app = await resources.enter_async_context(open_trigger_application(
                     business_path=business_path, checkpoint_path=checkpoint_path,
-                    event_source=event_source, retrieve=getattr(_app.state, "document_retriever", None),
+                    event_source=event_source, retrieve=retrieve,
                     orchestrator=orchestrator,
                 ))
                 orchestrator.completion = trigger_app.dispatcher.workflow.completion
                 orchestrator.evidence_authority = trigger_app.dispatcher.workflow.completion.evidence_authority
                 await orchestrator.start()
-                _app.state.orchestrator = orchestrator
-                _app.state.trigger_application = trigger_app
-                _app.state.worker_graph = trigger_app.dispatcher.workflow.graph
-                resources.callback(delattr, _app.state, "orchestrator")
-                resources.callback(delattr, _app.state, "trigger_application")
-                resources.callback(delattr, _app.state, "worker_graph")
+                expose("orchestrator", orchestrator)
+                expose("trigger_application", trigger_app)
+                expose("worker_graph", trigger_app.dispatcher.workflow.graph)
                 resources.push_async_callback(orchestrator.shutdown)
             elif checkpoint_path:
                 saver = await resources.enter_async_context(
                     open_checkpointer(checkpoint_path, business_path=business_path)
                 )
-                orchestrator = AsyncOrchestrator(
-                    business_path,
-                    retrieve=getattr(_app.state, "document_retriever", None),
-                    lazy_start=True,
-                )
+                orchestrator = AsyncOrchestrator(business_path, retrieve=retrieve, lazy_start=True)
                 resources.callback(orchestrator.release_owner_lock)
-                _app.state.orchestrator = orchestrator
-                _app.state.worker_graph = build_graph(
-                    db_path=business_path,
-                    retrieve=getattr(_app.state, "document_retriever", None),
-                    checkpointer=saver,
-                    orchestrator=orchestrator,
-                )
-                resources.callback(delattr, _app.state, "orchestrator")
-                resources.callback(delattr, _app.state, "worker_graph")
+                expose("orchestrator", orchestrator)
+                expose("worker_graph", build_graph(
+                    db_path=business_path, retrieve=retrieve, checkpointer=saver, orchestrator=orchestrator,
+                ))
                 resources.push_async_callback(orchestrator.shutdown)
             yield
     finally:
@@ -252,14 +222,14 @@ async def chat(request: ChatRequest, http_request: Request, credentials: Operato
         teaching_answer, usage = await run_qa(
             request.message, retrieve=getattr(state, "document_retriever", None)
         )
-    except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail="Model request timed out") from None
-    except (httpx.RequestError, httpx.HTTPStatusError, InvalidModelResponseError):
-        raise HTTPException(status_code=502, detail="Model request failed") from None
-    except RetrievalError:
-        raise HTTPException(status_code=503, detail="Document retrieval unavailable") from None
-    except ToolExecutionError:
-        raise HTTPException(status_code=500, detail="Course tool failed") from None
+    except httpx.TimeoutException as error:
+        raise HTTPException(status_code=504, detail="Model request timed out") from error
+    except (httpx.RequestError, httpx.HTTPStatusError, InvalidModelResponseError) as error:
+        raise HTTPException(status_code=502, detail="Model request failed") from error
+    except RetrievalError as error:
+        raise HTTPException(status_code=503, detail="Document retrieval unavailable") from error
+    except ToolExecutionError as error:
+        raise HTTPException(status_code=500, detail="Course tool failed") from error
     return ChatResponse(result=teaching_answer, usage=usage)
 
 

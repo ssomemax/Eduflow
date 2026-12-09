@@ -213,6 +213,14 @@ def _worker_json(value: object) -> str:
     return json.dumps(value, allow_nan=False, ensure_ascii=True)
 
 
+def _require_running_worker(connection, run_id: str, message: str) -> None:
+    run = connection.execute(
+        "SELECT status FROM worker_runs WHERE run_id = ?", (run_id,),
+    ).fetchone()
+    if run is None or run[0] != "RUNNING":
+        raise WorkerPersistenceError(message)
+
+
 def start_worker_run(
     db_path: DatabasePath, run_id: str, worker_type: str, input_snapshot: dict,
 ) -> None:
@@ -249,11 +257,7 @@ def record_worker_event(
     try:
         with closing(sqlite3.connect(db_path)) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
-            run = connection.execute(
-                "SELECT status FROM worker_runs WHERE run_id = ?", (run_id,),
-            ).fetchone()
-            if run is None or run[0] != "RUNNING":
-                raise WorkerPersistenceError("Worker run is absent or already terminated")
+            _require_running_worker(connection, run_id, "Worker run is absent or already terminated")
             _insert_worker_event(connection, run_id, kind, payload)
     except sqlite3.Error:
         raise WorkerPersistenceError("Cannot append to the worker ledger") from None
@@ -265,11 +269,7 @@ def save_worker_plan(
     try:
         with closing(sqlite3.connect(db_path)) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
-            run = connection.execute(
-                "SELECT status FROM worker_runs WHERE run_id = ?", (run_id,),
-            ).fetchone()
-            if run is None or run[0] != "RUNNING":
-                raise WorkerPersistenceError("Cannot plan for an inactive worker")
+            _require_running_worker(connection, run_id, "Cannot plan for an inactive worker")
             connection.execute(
                 "INSERT INTO worker_plans (run_id, revision, plan_json) VALUES (?, ?, ?)",
                 (run_id, revision, _worker_json(plan)),

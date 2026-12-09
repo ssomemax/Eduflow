@@ -12,7 +12,10 @@ from pydantic import ValidationError
 
 from eduflow.approval.errors import ApprovalServiceError
 from eduflow.approval.schemas import ApprovalDecision, ApprovalRequest, DecisionInput
-from eduflow.approval.service import ReviewerPrincipal, _decision, _decision_for_key, _replacement_for_decision, _review, _REVIEW_SQL
+from eduflow.approval.service import (
+    ReviewerPrincipal, _decision, _decision_for_key, _decision_replay_conflicts, _replacement_for_decision,
+    _review, _REVIEW_SQL,
+)
 
 from .completion import CompletionService
 from .schemas import GraphRequest, WorkerResult
@@ -185,6 +188,13 @@ class ReviewWorkflow:
             raise ApprovalServiceError("CHECKPOINT_UNAVAILABLE")
         return ReviewProgress(outcomes, pending.value if pending else None, pending.id if pending else None)
 
+    async def _rerun_from_completion(self, thread_id: str):
+        await self._checkpoint(
+            self.graph.aupdate_state, self._config(thread_id),
+            {"review_thread_id": thread_id, "review_subject": None}, as_node="complete",
+        )
+        return await self._run(None, thread_id)
+
     def _matches_pending(self, state, pending, thread_id: str, command: DecisionInput) -> bool:
         subject = pending.value
         return (
@@ -209,10 +219,7 @@ class ReviewWorkflow:
         async with self._lock(thread_id):
             with self.completion._read() as conn:
                 committed = _decision_for_key(conn, principal.reviewer_id, command.idempotency_key)
-                if committed is not None and (
-                    _replacement_for_decision(conn, committed.decision_id) is not None
-                    or committed.model_dump(include=set(DecisionInput.model_fields)) != command.model_dump()
-                ):
+                if committed is not None and _decision_replay_conflicts(conn, committed, command):
                     raise ApprovalServiceError("IDEMPOTENCY_CONFLICT")
             try:
                 state = await self._state(thread_id)
@@ -277,8 +284,7 @@ class ReviewWorkflow:
                 consumed = state.values.get("review_receipts", {}).get(interrupt_id)
                 if stored is None or stored.decision_id != consumed:
                     raise ApprovalServiceError("INVALID_REVIEW_RESUME")
-                if (_replacement_for_decision(conn, stored.decision_id) is not None
-                        or stored.model_dump(include=set(DecisionInput.model_fields)) != command.model_dump()):
+                if _decision_replay_conflicts(conn, stored, command):
                     raise ApprovalServiceError("IDEMPOTENCY_CONFLICT")
             return self._progress(state, thread_id)
 
@@ -291,11 +297,7 @@ class ReviewWorkflow:
             if pending is not None:
                 return self._progress(state, thread_id)
             if state.created_at is None or state.next or self.ledger.next_pending(thread_id) is not None:
-                await self._checkpoint(
-                    self.graph.aupdate_state, self._config(thread_id),
-                    {"review_thread_id": thread_id, "review_subject": None}, as_node="complete",
-                )
-                state = await self._run(None, thread_id)
+                state = await self._rerun_from_completion(thread_id)
             return self._progress(state, thread_id)
 
     async def recover(self, thread_id: str, *, principal: ReviewerPrincipal) -> ReviewProgress:
@@ -311,9 +313,5 @@ class ReviewWorkflow:
                 if decision_id is not None:
                     state = await self._advance(pending, decision_id, thread_id)
             elif state.created_at is None or state.next or self.ledger.next_pending(thread_id) is not None:
-                await self._checkpoint(
-                    self.graph.aupdate_state, self._config(thread_id),
-                    {"review_thread_id": thread_id, "review_subject": None}, as_node="complete",
-                )
-                state = await self._run(None, thread_id)
+                state = await self._rerun_from_completion(thread_id)
             return self._progress(state, thread_id)

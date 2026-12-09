@@ -51,7 +51,8 @@ class WorkerSession:
         self.request = request
         self.call_limit = call_limit
         self.budget = RunBudget()
-        self.model = os.environ["EDUFLOW_MODEL"]
+        # Cloud providers resolve their own model; only Ollama requires EDUFLOW_MODEL (validated at startup).
+        self.model = os.environ.get("EDUFLOW_MODEL", "")
         self.base_url = os.environ.get("EDUFLOW_OLLAMA_URL", "http://127.0.0.1:11434")
         self.timeout = float(os.environ.get("EDUFLOW_MODEL_TIMEOUT_SECONDS", "30"))
         self.turn_usage: list[TokenUsage] = []
@@ -129,7 +130,11 @@ class WorkerSession:
                 client, base_url=self.base_url, model=self.model, messages=messages,
                 response_schema=response_schema if response_schema is not None else schema.model_json_schema(),
                 think=False if self.model.split(":")[0] == "qwen3.5" else None,
+                before_send=self.budget.check_cloud_send,
             )
+        except ReviewRequired:
+            self.turn_usage.pop()  # refused before sending: nothing was billed
+            raise
         except InvalidModelResponseError:
             self.reject_output("parse", schema)
             raise

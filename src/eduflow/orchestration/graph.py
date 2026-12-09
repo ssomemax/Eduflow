@@ -103,11 +103,9 @@ def build_graph(
 ):
     """Compile reusable topology. All execution state arrives per invocation."""
     database = Path(db_path)
-    if completion is not None and (
-        checkpointer is None or Path(completion.approvals.db_path).resolve() != database.resolve()
-    ):
-        raise ValueError("Review requires a checkpointer and the same Worker business ledger")
     if completion is not None:
+        if checkpointer is None or Path(completion.approvals.db_path).resolve() != database.resolve():
+            raise ValueError("Review requires a checkpointer and the same Worker business ledger")
         if evidence_authority is not None and evidence_authority is not completion.evidence_authority:
             raise ValueError("Worker execution and completion must share the same EvidenceAuthority")
         evidence_authority = completion.evidence_authority
@@ -168,7 +166,6 @@ def build_graph(
         return CompletionContext(thread_id=row["thread_id"], correlation_id=row["correlation_id"])
 
     async def _run_via_orchestrator(state, task: TaskSnapshot) -> WorkerResult:
-        assert orchestrator is not None
         completion_ctx = _resolve_completion_context(state, task)
         correlation_id = (
             completion_ctx.correlation_id
@@ -216,16 +213,17 @@ def build_graph(
                 raise GraphIntegrityError("Worker run ID differs from its task ID")
             if outcome.status == "proposed" and outcome.result is None:
                 raise GraphIntegrityError("A grading proposal requires a valid result")
-            if outcome.result is not None and not outcome.result.needs_teacher_review:
-                raise GraphIntegrityError("Grading proposals require teacher review")
-            if outcome.result is not None and (
-                outcome.result.submission_id, outcome.result.submission_revision,
-                outcome.result.rubric_id, outcome.result.rubric_version,
-            ) != (
-                task.input.submission_id, task.input.submission_revision,
-                task.input.rubric.rubric_id, task.input.rubric.version,
-            ):
-                raise GraphIntegrityError("Worker output does not match the scoped grading input")
+            graded = outcome.result
+            if graded is not None:
+                if not graded.needs_teacher_review:
+                    raise GraphIntegrityError("Grading proposals require teacher review")
+                if (
+                    graded.submission_id, graded.submission_revision, graded.rubric_id, graded.rubric_version,
+                ) != (
+                    task.input.submission_id, task.input.submission_revision,
+                    task.input.rubric.rubric_id, task.input.rubric.version,
+                ):
+                    raise GraphIntegrityError("Worker output does not match the scoped grading input")
             result = _result(
                 task, status="SUCCEEDED" if outcome.status == "proposed" else "INCOMPLETE",
                 output=outcome,

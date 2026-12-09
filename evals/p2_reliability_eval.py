@@ -19,13 +19,13 @@ import httpx
 from eduflow.api import model_client
 from eduflow.api.model_client import InvalidModelResponseError
 from eduflow.api.schemas import TeachingAnswer, TokenUsage
-from eduflow.approval.schemas import DecisionInput, MessageTarget
+from eduflow.approval.schemas import MessageTarget
 from eduflow.approval.service import ApprovalService
 from eduflow.orchestration.completion import CompletionService
 from eduflow.orchestration.scheduler import AsyncOrchestrator, CompletionContext, open_orchestrator
 from eduflow.orchestration.scheduler_errors import SchedulerError
 from eduflow.orchestration.scheduler_schemas import SchedulerConfig, TaskSpec
-from eduflow.orchestration.schemas import TaskSnapshot, WorkerResult
+from eduflow.orchestration.schemas import TaskSnapshot
 from eduflow.retrieval.index import RetrievalError
 from eduflow.storage.sqlite_store import initialize_database
 from eduflow.triggers.sources import seed_assignment

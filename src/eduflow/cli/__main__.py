@@ -34,16 +34,16 @@ from eduflow.triggers.application import (
 from eduflow.triggers.errors import TriggerError
 
 
+_MAX_STDIN_CHARS = 300_000
+
+
 class _Parser(argparse.ArgumentParser):
     def error(self, message):
-        if len(sys.argv) > 1 and sys.argv[1] == "trigger":
-            raise TriggerError("INVALID_EVENT")
-        if len(sys.argv) > 1 and sys.argv[1] in ("request", "task"):
-            raise RouterError("INVALID_INPUT")
         raise ApprovalServiceError("INVALID_INPUT")
 
 
 def _arguments(argv):
+    argv = sys.argv[1:] if argv is None else argv
     parser = _Parser(prog="python -m eduflow.cli")
     groups = parser.add_subparsers(dest="group", required=True)
 
@@ -81,29 +81,27 @@ def _arguments(argv):
 
     try:
         return parser.parse_args(argv)
-    except (TriggerError, RouterError):
-        raise
-    except ApprovalServiceError:
+    except ApprovalServiceError as error:
         if argv and argv[0] == "trigger":
-            raise TriggerError("INVALID_EVENT") from None
+            raise TriggerError("INVALID_EVENT") from error
         if argv and argv[0] in ("request", "task"):
-            raise RouterError("INVALID_INPUT") from None
+            raise RouterError("INVALID_INPUT") from error
         raise
 
 
-def _stdin_raw() -> str:
-    body = sys.stdin.read(300_001)
-    if len(body) > 300_000:
-        raise ApprovalServiceError("INVALID_INPUT")
+def _read_stdin(oversized: Exception) -> str:
+    body = sys.stdin.read(_MAX_STDIN_CHARS + 1)
+    if len(body) > _MAX_STDIN_CHARS:
+        raise oversized
     return body
 
 
 def _stdin_record(model):
-    body = _stdin_raw()
+    body = _read_stdin(ApprovalServiceError("INVALID_INPUT"))
     try:
         return model.model_validate_json(body)
-    except ValidationError:
-        raise ApprovalServiceError("INVALID_INPUT") from None
+    except ValidationError as error:
+        raise ApprovalServiceError("INVALID_INPUT") from error
 
 
 async def _run_approval(args, reviewer):
@@ -142,9 +140,7 @@ async def _run_trigger(args, event_source):
     ) as application:
         if args.command == "submit":
             application.intake._authorize(token)
-            raw_body = sys.stdin.read(300_001)
-            if len(raw_body) > 300_000:
-                raise TriggerError("INVALID_EVENT")
+            raw_body = _read_stdin(TriggerError("INVALID_EVENT"))
             if args.no_dispatch:
                 receipt, _ = await application.accept_assignment_event(raw_body, token=token)
                 return TriggerSubmitResponse(
@@ -158,9 +154,7 @@ async def _run_trigger(args, event_source):
             )
         if args.command == "submit-risk":
             application.intake._authorize(token)
-            raw_body = sys.stdin.read(300_001)
-            if len(raw_body) > 300_000:
-                raise TriggerError("INVALID_EVENT")
+            raw_body = _read_stdin(TriggerError("INVALID_EVENT"))
             if args.no_dispatch:
                 receipt, _, risk_case = await application.accept_risk_event(raw_body, token=token)
                 return RiskTriggerSubmitResponse(
@@ -212,9 +206,7 @@ async def _run_request(operator, reviewer):
     business_path = os.environ.get("EDUFLOW_BUSINESS_DB")
     if not business_path:
         raise RouterError("PERSISTENCE_UNAVAILABLE")
-    raw_body = sys.stdin.read(300_001)
-    if len(raw_body) > 300_000:
-        raise RouterError("INVALID_INPUT")
+    raw_body = _read_stdin(RouterError("INVALID_INPUT"))
     async with open_interactive_application(
         business_path=business_path,
         checkpoint_path=os.environ.get("EDUFLOW_CHECKPOINT_DB"),

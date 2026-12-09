@@ -14,7 +14,6 @@ from unittest.mock import patch
 import httpx
 
 from eduflow.api.schemas import TeachingAnswer, TokenUsage
-from eduflow.approval.schemas import MessageTarget
 from eduflow.orchestration.scheduler import open_orchestrator
 from eduflow.router import nl_router
 from eduflow.router.application import InteractiveApplication, OperatorConfig
@@ -62,7 +61,7 @@ async def evaluate_routing(*, mode: str, suite: str = "p2_v1", freeze_path: Path
     cases = json.loads((ROOT / case_file).read_text(encoding="utf-8"))["cases"]
     by_text = {c["text"]: c for c in cases}
 
-    async def mock_router_turn(client, *, base_url, model, messages, tools=None, think=None, response_schema=None):
+    async def mock_router_turn(client, *, base_url, model, messages, tools=None, think=None, response_schema=None, before_send=None):
         user_payload = json.loads(messages[1]["content"])
         case = by_text[user_payload["text"]]
         if case["expected_disposition"] == "CLARIFICATION":

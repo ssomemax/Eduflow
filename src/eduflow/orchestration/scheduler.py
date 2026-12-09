@@ -80,6 +80,21 @@ def _task_request_id(spec: TaskSpec) -> str:
     return spec.request_id if spec.request_id is not None else spec.origin_id
 
 
+def _created_at(spec: TaskSpec) -> str:
+    return spec.created_at.isoformat() if spec.created_at is not None else _now_iso()
+
+
+def _admission_from_row(row: sqlite3.Row, *, replayed: bool) -> TaskAdmission:
+    return TaskAdmission(
+        task_id=row["task_id"],
+        correlation_id=row["correlation_id"],
+        origin_type=row["origin_type"],
+        origin_id=row["origin_id"],
+        status=row["status"],
+        replayed=replayed,
+    )
+
+
 def _worker_result(
     spec: TaskSpec, *, output: ChatResponse | GradingOutcome | LessonResult | None = None,
     error: SafeGraphError | None = None,
@@ -99,6 +114,12 @@ _WORKER_ERRORS = (
     (InvalidModelResponseError, "INVALID_MODEL_OUTPUT", "The model returned invalid output"),
     ((ValidationError, ValueError, EvidenceAuthorityError), "INVALID_WORKER_RESULT", "Worker result failed validation"),
 )
+
+
+def _shutdown_interrupted_result(spec: TaskSpec) -> WorkerResult:
+    return _worker_result(
+        spec, error=_safe_task_error("SHUTDOWN_INTERRUPTED", "Task was interrupted by graceful shutdown"),
+    )
 
 
 def _incomplete_worker_error(reason: str, *, needs_review: bool = False) -> SafeGraphError:
@@ -148,7 +169,6 @@ class _OwnerLock:
     """Exclusive single-owner lock across both in-process instances and OS processes."""
 
     def __init__(self, db_path: DatabasePath) -> None:
-        self._db_path = db_path
         self._is_memory = _is_memory_db(db_path)
         self._key = str(db_path) if self._is_memory else str(Path(db_path).resolve())
         self._lock_path = None if self._is_memory else Path(f"{self._key}.scheduler.lock")
@@ -163,7 +183,7 @@ class _OwnerLock:
                 raise SchedulerError("SCHEDULER_UNAVAILABLE")
             fd: int | None = None
             try:
-                if not self._is_memory and self._lock_path is not None:
+                if self._lock_path is not None:
                     self._lock_path.parent.mkdir(parents=True, exist_ok=True)
                     fd = os.open(self._lock_path, os.O_CREAT | os.O_RDWR, 0o600)
                     if os.fstat(fd).st_size == 0:
@@ -174,15 +194,12 @@ class _OwnerLock:
                     else:
                         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     self._fd = fd
-                if not self._is_memory:
                     _IN_PROCESS_OWNERS.add(self._key)
                 self._held = True
             except OSError:
                 if fd is not None:
-                    try:
+                    with suppress(OSError):
                         os.close(fd)
-                    except OSError:
-                        pass
                 raise SchedulerError("SCHEDULER_UNAVAILABLE") from None
 
     def release(self) -> None:
@@ -191,24 +208,18 @@ class _OwnerLock:
         with _IN_PROCESS_GUARD:
             try:
                 if self._fd is not None:
-                    try:
+                    with suppress(OSError):
                         os.lseek(self._fd, 0, os.SEEK_SET)
                         if sys.platform == "win32":
                             msvcrt.locking(self._fd, msvcrt.LK_UNLCK, 1)
                         else:
                             fcntl.flock(self._fd, fcntl.LOCK_UN)
-                    except OSError:
-                        pass
-                    try:
+                    with suppress(OSError):
                         os.close(self._fd)
-                    except OSError:
-                        pass
                     self._fd = None
                 if self._lock_path is not None:
-                    try:
+                    with suppress(OSError):
                         self._lock_path.unlink(missing_ok=True)
-                    except OSError:
-                        pass
             finally:
                 if not self._is_memory:
                     _IN_PROCESS_OWNERS.discard(self._key)
@@ -581,7 +592,7 @@ class AsyncOrchestrator:
         )
 
     def _admit_standard_sync(self, spec: TaskSpec) -> tuple[str, TaskAdmission]:
-        created_at = spec.created_at.isoformat() if spec.created_at is not None else _now_iso()
+        created_at = _created_at(spec)
         commit_attempted = False
         try:
             with closing(self._connect()) as conn:
@@ -594,17 +605,7 @@ class AsyncOrchestrator:
                     if not self._matches_existing_origin(existing, spec):
                         raise SchedulerError("IDEMPOTENCY_CONFLICT")
                     conn.rollback()
-                    return (
-                        "REPLAY",
-                        TaskAdmission(
-                            task_id=existing["task_id"],
-                            correlation_id=existing["correlation_id"],
-                            origin_type=existing["origin_type"],
-                            origin_id=existing["origin_id"],
-                            status=existing["status"],
-                            replayed=True,
-                        ),
-                    )
+                    return "REPLAY", _admission_from_row(existing, replayed=True)
                 self._insert_queued_in_tx(conn, spec, created_at)
                 commit_attempted = True
                 self._commit_admission(conn)
@@ -630,17 +631,24 @@ class AsyncOrchestrator:
                 raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=False) from None
             if not self._matches_existing_origin(existing, spec):
                 raise SchedulerError("IDEMPOTENCY_CONFLICT") from None
-            return (
-                "ADMITTED",
-                TaskAdmission(
-                    task_id=existing["task_id"],
-                    correlation_id=existing["correlation_id"],
-                    origin_type=existing["origin_type"],
-                    origin_id=existing["origin_id"],
-                    status=existing["status"],
-                    replayed=False,
-                ),
-            )
+            return "ADMITTED", _admission_from_row(existing, replayed=False)
+
+    def _recover_admission[T](
+        self, commit_attempted: bool, recover_fn: Callable[[sqlite3.Connection], T | None] | None,
+    ) -> T:
+        """Resolve a SQLite error raised around an admission commit whose outcome may be unknown."""
+        if not commit_attempted:
+            raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=False) from None
+        if recover_fn is None:
+            raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=True) from None
+        try:
+            with closing(self._connect()) as conn:
+                recovered = recover_fn(conn)
+        except sqlite3.Error:
+            raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=True) from None
+        if recovered is None:
+            raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=False) from None
+        return recovered
 
     def _enqueue_and_pump(
         self,
@@ -713,14 +721,7 @@ class AsyncOrchestrator:
             if existing is not None:
                 if not self._matches_existing_origin(existing, validated):
                     raise SchedulerError("IDEMPOTENCY_CONFLICT")
-                return TaskAdmission(
-                    task_id=existing["task_id"],
-                    correlation_id=existing["correlation_id"],
-                    origin_type=existing["origin_type"],
-                    origin_id=existing["origin_id"],
-                    status=existing["status"],
-                    replayed=True,
-                )
+                return _admission_from_row(existing, replayed=True)
             if self._state != "OPEN":
                 raise SchedulerError("SCHEDULER_UNAVAILABLE")
             if self._pending_reservations + len(self._queue) >= self.config.max_queued:
@@ -761,8 +762,7 @@ class AsyncOrchestrator:
                             if spec is not None:
                                 if not has_capacity:
                                     raise SchedulerError("SCHEDULER_UNAVAILABLE" if not is_open else "QUEUE_FULL")
-                                created_at = spec.created_at.isoformat() if spec.created_at is not None else _now_iso()
-                                self._insert_queued_in_tx(conn, spec, created_at)
+                                self._insert_queued_in_tx(conn, spec, _created_at(spec))
                             commit_attempted = True
                             self._commit_admission(conn)
                             return payload, spec, completion_context, post_complete
@@ -771,18 +771,7 @@ class AsyncOrchestrator:
                                 conn.rollback()
                             raise
                 except sqlite3.Error:
-                    if not commit_attempted:
-                        raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=False) from None
-                    if recover_fn is not None:
-                        try:
-                            with closing(self._connect()) as conn:
-                                recovered = recover_fn(conn)
-                        except sqlite3.Error:
-                            raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=True) from None
-                        if recovered is not None:
-                            return recovered
-                        raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=False) from None
-                    raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=True) from None
+                    return self._recover_admission(commit_attempted, recover_fn)
 
             def publish(result):
                 payload, spec, completion_context, post_complete = result
@@ -840,8 +829,7 @@ class AsyncOrchestrator:
                         raise SchedulerError("SCHEDULER_UNAVAILABLE")
                     if len(inserted_ids) + 1 > available_capacity:
                         raise SchedulerError("QUEUE_FULL")
-                    created_at = spec.created_at.isoformat() if spec.created_at is not None else _now_iso()
-                    self._insert_queued_in_tx(conn, spec, created_at)
+                    self._insert_queued_in_tx(conn, spec, _created_at(spec))
                     inserted_ids.add(spec.task_id)
 
                 try:
@@ -865,12 +853,7 @@ class AsyncOrchestrator:
                                     if not isinstance(spec, TaskSpec):
                                         raise SchedulerError("INVALID_TASK_SPEC")
                                     if spec.task_id not in inserted_ids:
-                                        created_at = (
-                                            spec.created_at.isoformat()
-                                            if spec.created_at is not None
-                                            else _now_iso()
-                                        )
-                                        self._insert_queued_in_tx(conn, spec, created_at)
+                                        self._insert_queued_in_tx(conn, spec, _created_at(spec))
                                         inserted_ids.add(spec.task_id)
                             commit_attempted = True
                             self._commit_admission(conn)
@@ -880,18 +863,7 @@ class AsyncOrchestrator:
                                 conn.rollback()
                             raise
                 except sqlite3.Error:
-                    if not commit_attempted:
-                        raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=False) from None
-                    if recover_fn is not None:
-                        try:
-                            with closing(self._connect()) as conn:
-                                recovered = recover_fn(conn)
-                        except sqlite3.Error:
-                            raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=True) from None
-                        if recovered is not None:
-                            return recovered
-                        raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=False) from None
-                    raise SchedulerError("PERSISTENCE_UNAVAILABLE", outcome_unknown=True) from None
+                    return self._recover_admission(commit_attempted, recover_fn)
 
             def publish(result):
                 payload, items = result
@@ -1117,24 +1089,15 @@ class AsyncOrchestrator:
 
     async def _execute_entry(self, entry: _QueuedEntry) -> None:
         spec = entry.spec
-        request_id = spec.request_id if spec.request_id is not None else spec.origin_id
         record: ScheduledTaskRecord | None = None
         terminal_error: SchedulerError | None = None
         try:
             if self._state != "OPEN":
-                interrupted = WorkerResult(
-                    request_id=request_id,
-                    task_id=spec.task_id,
-                    worker_type=spec.worker_type,
-                    status="FAILED",
-                    error=_safe_task_error("SHUTDOWN_INTERRUPTED", "Task was interrupted by graceful shutdown"),
-                    **_grading_identity(spec),
-                )
                 record = await asyncio.to_thread(
                     self._commit_terminal_sync,
                     entry,
                     expected_from="QUEUED",
-                    worker_result=interrupted,
+                    worker_result=_shutdown_interrupted_result(spec),
                 )
                 return
 
@@ -1162,22 +1125,10 @@ class AsyncOrchestrator:
                 try:
                     worker_result = worker_task.result()
                 except asyncio.CancelledError:
-                    worker_result = WorkerResult(
-                        request_id=request_id,
-                        task_id=spec.task_id,
-                        worker_type=spec.worker_type,
-                        status="FAILED",
-                        error=_safe_task_error("SHUTDOWN_INTERRUPTED", "Task was interrupted by graceful shutdown"),
-                        **_grading_identity(spec),
-                    )
+                    worker_result = _shutdown_interrupted_result(spec)
                 except Exception:
-                    worker_result = WorkerResult(
-                        request_id=request_id,
-                        task_id=spec.task_id,
-                        worker_type=spec.worker_type,
-                        status="FAILED",
-                        error=_safe_task_error("WORKER_FAILED", "Worker execution failed"),
-                        **_grading_identity(spec),
+                    worker_result = _worker_result(
+                        spec, error=_safe_task_error("WORKER_FAILED", "Worker execution failed"),
                     )
                 try:
                     record = await asyncio.to_thread(
@@ -1194,7 +1145,7 @@ class AsyncOrchestrator:
             is_timeout = monotonic() >= deadline or not self._shutdown_grace_expired.is_set()
             if is_timeout:
                 terminal_result = WorkerResult(
-                    request_id=request_id,
+                    request_id=_task_request_id(spec),
                     task_id=spec.task_id,
                     worker_type=spec.worker_type,
                     status="TIMED_OUT",
@@ -1202,14 +1153,7 @@ class AsyncOrchestrator:
                     **_grading_identity(spec),
                 )
             else:
-                terminal_result = WorkerResult(
-                    request_id=request_id,
-                    task_id=spec.task_id,
-                    worker_type=spec.worker_type,
-                    status="FAILED",
-                    error=_safe_task_error("SHUTDOWN_INTERRUPTED", "Task was interrupted by graceful shutdown"),
-                    **_grading_identity(spec),
-                )
+                terminal_result = _shutdown_interrupted_result(spec)
 
             # Request cooperative cancellation and record terminal outcome immediately
             # before awaiting cleanup, keeping the Worker slot reserved until cleanup finishes.
@@ -1224,10 +1168,8 @@ class AsyncOrchestrator:
             except SchedulerError as error:
                 terminal_error = error
             finally:
-                try:
+                with suppress(BaseException):
                     await worker_task
-                except BaseException:
-                    pass
         except Exception:
             terminal_error = SchedulerError("PERSISTENCE_UNAVAILABLE")
         finally:
@@ -1333,8 +1275,6 @@ class AsyncOrchestrator:
 
     async def collect(self, task_ids: Sequence[str]) -> dict[str, ScheduledTaskRecord]:
         """Wait for all requested task IDs independently without sibling failure cancellation."""
-        if not task_ids:
-            return {}
         records = await asyncio.gather(*(self.wait_for_task(task_id) for task_id in task_ids))
         return {task_id: record for task_id, record in zip(task_ids, records, strict=True)}
 
@@ -1352,22 +1292,12 @@ class AsyncOrchestrator:
                 self._queue.clear()
 
             for entry in queued_entries:
-                spec = entry.spec
-                request_id = spec.request_id if spec.request_id is not None else spec.origin_id
-                interrupted = WorkerResult(
-                    request_id=request_id,
-                    task_id=spec.task_id,
-                    worker_type=spec.worker_type,
-                    status="FAILED",
-                    error=_safe_task_error("SHUTDOWN_INTERRUPTED", "Task was interrupted by graceful shutdown"),
-                    **_grading_identity(spec),
-                )
                 try:
                     record = await asyncio.to_thread(
                         self._commit_terminal_sync,
                         entry,
                         expected_from="QUEUED",
-                        worker_result=interrupted,
+                        worker_result=_shutdown_interrupted_result(entry.spec),
                     )
                     if not entry.done_future.done():
                         entry.done_future.set_result(record)
@@ -1383,9 +1313,7 @@ class AsyncOrchestrator:
                     self._shutdown_grace_expired.set()
                     await asyncio.gather(*pending, return_exceptions=True)
 
-            while self._post_complete_tasks:
-                hooks = list(self._post_complete_tasks)
-                await asyncio.gather(*hooks, return_exceptions=True)
+            await self.drain_post_complete()
 
             self._state = "CLOSED"
 

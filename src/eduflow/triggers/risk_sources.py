@@ -34,7 +34,6 @@ if TYPE_CHECKING:
 
 DEFAULT_RISK_POLICY_VERSION = "p1-risk-defaults-v1"
 _ID = TypeAdapter(Identifier)
-_REV = TypeAdapter(int)
 
 
 class LessonContextTemplate(StrictRecord, frozen=True):
@@ -123,53 +122,6 @@ def _ensure_default_policy(conn: sqlite3.Connection) -> None:
             """,
             (DEFAULT_RISK_POLICY_VERSION, datetime.now(UTC).isoformat()),
         )
-
-
-def seed_risk_policy(
-    db_path: DatabasePath,
-    *,
-    policy_version: str = DEFAULT_RISK_POLICY_VERSION,
-    absence_streak_required: int = 3,
-    grade_drop_threshold_num: int = 15,
-    grade_drop_threshold_den: int = 1,
-) -> None:
-    policy_version = _validate_id(policy_version)
-    if (
-        type(absence_streak_required) is not int
-        or absence_streak_required < 1
-        or type(grade_drop_threshold_num) is not int
-        or grade_drop_threshold_num < 1
-        or type(grade_drop_threshold_den) is not int
-        or grade_drop_threshold_den < 1
-    ):
-        raise TriggerError("INVALID_EVENT")
-    try:
-        with closing(_open_write(db_path)) as conn, conn:
-            conn.execute("BEGIN IMMEDIATE")
-            existing = conn.execute(
-                """
-                SELECT absence_streak_required, grade_drop_threshold_num,
-                       grade_drop_threshold_den, min_valid_grades
-                FROM risk_policies WHERE policy_version = ?
-                """,
-                (policy_version,),
-            ).fetchone()
-            target = (absence_streak_required, grade_drop_threshold_num, grade_drop_threshold_den, 4)
-            if existing is not None:
-                if tuple(existing) != target:
-                    raise TriggerError("IDEMPOTENCY_CONFLICT")
-                return
-            conn.execute(
-                """
-                INSERT INTO risk_policies
-                  (policy_version, absence_streak_required, grade_drop_threshold_num,
-                   grade_drop_threshold_den, min_valid_grades, created_at)
-                VALUES (?, ?, ?, ?, 4, ?)
-                """,
-                (policy_version, *target, datetime.now(UTC).isoformat()),
-            )
-    except sqlite3.Error:
-        raise TriggerError("PERSISTENCE_UNAVAILABLE") from None
 
 
 def seed_risk_enrollment(

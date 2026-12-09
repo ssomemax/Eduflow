@@ -13,7 +13,7 @@ import pytest
 from eduflow.storage import sqlite_store as store
 from eduflow.workers import specialist_runtime as runtime
 from eduflow.workers.grading import run_grading, validate_grading_draft
-from eduflow.workers.lesson_preparation import run_lesson
+from eduflow.workers.lesson_preparation import _risk_recipient_guidance, run_lesson
 from eduflow.workers.specialist_schemas import (
     GradingDraft, GradingRequest, LessonRequest, RuleViolation,
 )
@@ -281,16 +281,57 @@ async def test_planner_prompt_explains_step_identity_and_dependencies(tmp_path, 
         "No self-dependencies, forward dependencies, or unknown references",
         'S2 can have dependencies ["S1"]',
         "choose steps for the supplied lesson objectives",
+        "independent student practice",
+        "separate formative assessment aligned with the lesson objectives",
+        "If only one step is available, include all three sections",
+        "section to exactly one step",
     ):
         assert requirement in instructions
     assert data["request"] == lesson_request.model_dump(mode="json")
     assert data["maximum_steps"] == 4
     assert data["required_revision"] == 1
+    writer_call = model.call_args_list[1].args[0]
+    writer_data = json.loads(writer_call["messages"][1]["content"])
+    writing = writer_data["execution_requirements"]
+    for requirement in (
+        "Worked example:",
+        "Practice:",
+        "Leave the solution for the learner to work out",
+        "Assessment: or Exit ticket:",
+        "give the teacher brief success criteria",
+        "write the complete learner-facing task or question on the same line as the label and colon",
+        "A standalone marker such as [Illustrative] does not count as a task",
+        "If practice or assessment belongs to another step, omit it here",
+        "concepts already taught in this lesson and supported by the supplied materials",
+    ):
+        assert requirement in writing
+    assert "exact citation_catalog keys" in writer_data["citation_requirements"]
+    assert "risk_guidance" not in writer_data
     assert data["required_plan_id"] is None
     schema = planner_call["response_schema"]
     assert schema["$defs"]["PlanStep"]["properties"]["step_id"]["minLength"] == 1
-    step_data = json.loads(model.call_args_list[1].args[0]["messages"][1]["content"])
-    assert "planning_requirements" not in step_data
+    assert "planning_requirements" not in writer_data
+
+
+@pytest.mark.parametrize(("kind", "greeting"), [
+    ("PARENT", "Dear parent or guardian,"),
+    ("STUDENT", "Dear student,"),
+    (None, "neutral greeting"),
+])
+def test_risk_draft_uses_only_the_admitted_recipient_role(tmp_path, kind, greeting):
+    db = tmp_path / "roles.sqlite"
+    store.initialize_database(db)
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            """INSERT INTO admitted_completion_tasks
+               (task_id, thread_id, correlation_id, position, task_json, recipient_json)
+               VALUES ('admitted', 'thread', 'correlation', 0, '{}', ?)""",
+            (json.dumps({"recipient_kind": kind, "recipient_id": "internal-recipient"}) if kind else None,),
+        )
+    guidance = _risk_recipient_guidance(db, "admitted")
+    assert greeting in guidance
+    assert "internal-recipient" not in guidance
+    assert "neutral greeting" in _risk_recipient_guidance(db, "different-task")
 
 
 @pytest.mark.parametrize("error", [httpx.ReadTimeout("fixture"),httpx.ConnectError("fixture"),asyncio.CancelledError()])
@@ -646,3 +687,66 @@ async def test_invalid_replan_identity_is_not_persisted(tmp_path, model, lesson_
     assert rejections[0]["stage"] == "semantic"
     assert rejections[0]["call_number"] == 3
     assert rejections[0]["field_paths"] == [invalid]
+
+
+def _with_content(text):
+    return {**step_result(), "content": text}
+
+
+@pytest.mark.asyncio
+async def test_lesson_residue_gets_one_corrective_reanswer(tmp_path, model, lesson_request):
+    leaked = "Revenue goes from $30 to $30 (wait, $3*10=30; let us use $2.50 instead)."
+    model.side_effect = [plan(), _with_content(leaked), step_result()]
+    db = tmp_path / "quality.db"
+    result = await run_lesson(lesson_request, db_path=db, run_id="quality")
+    assert result.complete and result.completed_steps[0].content == step_result()["content"]
+    retry = json.loads(model.call_args_list[2].args[0]["messages"][1]["content"])
+    assert retry["quality_correction"]["problems"] == [
+        "content contains self-correction or working notes; give only the final material"]
+    kinds = [event["kind"] for event in events(db, "quality")]
+    assert "MODEL_OUTPUT_REJECTED" in kinds and "LESSON_QUALITY_RETRY" in kinds
+
+
+@pytest.mark.asyncio
+async def test_second_unreadable_lesson_answer_fails_closed(tmp_path, model, lesson_request):
+    from eduflow.workers.lesson_preparation import LessonDraftQualityError
+    leaked = "Let us use a smaller example (wait, that was wrong)."
+    model.side_effect = [plan(), _with_content(leaked), _with_content(leaked)]
+    with pytest.raises(LessonDraftQualityError):
+        await run_lesson(lesson_request, db_path=tmp_path / "closed.db", run_id="closed")
+    assert model.call_count == 3
+
+
+def test_draft_quality_flags_what_readers_should_not_see():
+    from types import SimpleNamespace
+    from eduflow.workers.lesson_preparation import draft_quality_problems
+    token = "risk:risk-case%3Aenr-1:1:attendance:att-7:1"
+    catalog = {"note-1": {"kind": "teaching"}, token: {"kind": "attendance", "record_id": "att-7"}}
+    def problems(content="Worked example: 2 + 2 = 4.", draft=None):
+        return draft_quality_problems(content, draft, catalog)
+    clean_code = "Lock m, then while (count == 0) { cv.wait(m); }; a condition-variable wait needs a loop."
+    assert problems(clean_code, "Dear parent or guardian, please let me know if Tuesday suits you.") == []
+    assert problems(f"Learning support: see [{token}].") == [
+        "content contains raw citation keys; cite them only in evidence_refs"]
+    assert problems("Learning support. Dear parent or guardian, we propose tutoring.") == [
+        "content contains a family-facing message; put it only in intervention_message_draft"]
+    for draft in ("Dear parent, we noted record att-7.", "Dear parent, reason DECLINING_GRADES applies."):
+        assert problems(draft=draft) == [
+            "intervention_message_draft contains record IDs or reason codes; describe them in plain words"]
+
+
+@pytest.mark.asyncio
+async def test_worker_calls_pass_the_pre_send_cost_check(tmp_path, model, lesson_request):
+    model.side_effect = [plan(), step_result()]
+    await run_lesson(lesson_request, db_path=tmp_path / "guard.db", run_id="guard")
+    hooks = [call.args[0].get("before_send") for call in model.call_args_list]
+    assert all(callable(hook) and hook.__name__ == "check_cloud_send" for hook in hooks)
+
+
+def test_short_record_ids_match_only_whole_identifiers():
+    from types import SimpleNamespace
+    from eduflow.workers.lesson_preparation import draft_quality_problems
+    catalog = {"risk:x": {"kind": "attendance", "record_id": "a"}}
+    practice = "Practice: add 1/2 + 1/4."
+    assert draft_quality_problems(practice, "Dear parent, we suggest weekly check-ins.", catalog) == []
+    assert draft_quality_problems(practice, "Dear parent, record a (rev 1).", catalog) != []

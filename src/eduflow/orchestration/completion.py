@@ -50,9 +50,10 @@ def _validate_grading_source(conn, req):
 
 
 def _verified_grade(task, output):
-    if not isinstance(output, GradingOutcome) or output.status != "proposed" or output.result is None:
-        raise ApprovalServiceError("INVALID_WORKER_RESULT")
-    if output.run_id != task.task_id:
+    if (
+        not isinstance(output, GradingOutcome) or output.status != "proposed" or output.result is None
+        or output.run_id != task.task_id
+    ):
         raise ApprovalServiceError("INVALID_WORKER_RESULT")
     result = output.result
     try:
@@ -191,6 +192,7 @@ class CompletionService:
                         (thread_id,)).fetchone():
             raise ApprovalServiceError("INVALID_TASK_SPEC")
         revision = None
+        recipient_scope = None
         if isinstance(task.input, GradingRequest):
             _validate_grading_source(conn, task.input)
             grade = conn.execute("""
@@ -198,15 +200,9 @@ class CompletionService:
                 WHERE (student_id,course_id,assignment_id) = (?, ?, ?)
             """, _scope(task.input)).fetchone()
             revision = grade[0] if grade else None
-        recipient_scope = (
-            _scope(task.input)[:2]
-            if isinstance(task.input, GradingRequest)
-            else (
-                (task.input.risk_context.student_id, task.input.risk_context.course_id)
-                if is_risk_lesson
-                else None
-            )
-        )
+            recipient_scope = _scope(task.input)[:2]
+        elif is_risk_lesson:
+            recipient_scope = (task.input.risk_context.student_id, task.input.risk_context.course_id)
         if recipient is not None and (
             recipient_scope is None
             or (recipient.student_id, recipient.course_id) != recipient_scope
@@ -277,12 +273,13 @@ class CompletionService:
             raise ApprovalServiceError("INVALID_TASK_SPEC")
         task = TaskSnapshot.model_validate_json(admitted["task_json"])
         # Replay compares the candidate without storing rejected partial material as a result.
-        candidate = sha256(_encode(result).encode("utf-8")).hexdigest()
+        encoded = _encode(result)
+        candidate = sha256(encoded.encode("utf-8")).hexdigest()
         existing = conn.execute(
             "SELECT * FROM application_task_results WHERE task_id=?", (task.task_id,),
         ).fetchone()
         if existing is not None:
-            if existing["candidate_sha256"] != candidate and _encode(result) != existing["outcome_json"]:
+            if existing["candidate_sha256"] != candidate and encoded != existing["outcome_json"]:
                 raise ApprovalServiceError("IDEMPOTENCY_CONFLICT")
             return WorkerResult.model_validate_json(existing["outcome_json"])
         canonical = self._validate_result(task, result)

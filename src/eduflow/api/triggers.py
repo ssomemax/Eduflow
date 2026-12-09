@@ -64,6 +64,13 @@ def event_boundary(
 BoundEvent = Annotated[tuple[TriggerApplication, str], Depends(event_boundary)]
 
 
+async def _read_event_body(request: Request) -> bytes:
+    raw_body = await request.body()
+    if len(raw_body) > _MAX_EVENT_BYTES:
+        raise TriggerError("INVALID_EVENT")
+    return raw_body
+
+
 @router.post("/triggers/assignment-submissions", status_code=202)
 async def submit_assignment_event(
     request: Request,
@@ -71,9 +78,7 @@ async def submit_assignment_event(
 ) -> AssignmentEventReceiptResponse:
     application, token = bound
     application.intake._authorize(token)
-    raw_body = await request.body()
-    if len(raw_body) > _MAX_EVENT_BYTES:
-        raise TriggerError("INVALID_EVENT")
+    raw_body = await _read_event_body(request)
     receipt, scheduled, _ = await application.submit_assignment_event(raw_body, token=token, wait=False)
     return AssignmentEventReceiptResponse(receipt=receipt, dispatch_scheduled=scheduled)
 
@@ -85,9 +90,7 @@ async def submit_risk_event(
 ) -> RiskEventReceiptResponse:
     application, token = bound
     application.intake._authorize(token)
-    raw_body = await request.body()
-    if len(raw_body) > _MAX_EVENT_BYTES:
-        raise TriggerError("INVALID_EVENT")
+    raw_body = await _read_event_body(request)
     receipt, risk_case, scheduled, _ = await application.submit_risk_event(raw_body, token=token, wait=False)
     return RiskEventReceiptResponse(
         receipt=receipt, risk_case=risk_case, dispatch_scheduled=scheduled,

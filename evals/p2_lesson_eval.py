@@ -35,7 +35,6 @@ from eduflow.triggers.risk_sources import (
 from eduflow.workers import specialist_runtime
 from eduflow.workers.evidence_gate import ManifestEvidenceAuthority
 from eduflow.workers.specialist_schemas import (
-    AttainmentQuery,
     EvidenceSnapshot,
     LessonRequest,
     LessonResult,
@@ -110,7 +109,7 @@ async def evaluate_lesson(*, mode: str, suite: str = "p2_v1", freeze_path: Path 
     freeze_info = verify_p2_freeze([case_file], freeze_path=freeze_path or default_freeze)
     cases = json.loads((ROOT / case_file).read_text(encoding="utf-8"))["cases"]
 
-    async def mock_model_turn(client, *, base_url, model, messages, tools=None, think=None, response_schema=None):
+    async def mock_model_turn(client, *, base_url, model, messages, tools=None, think=None, response_schema=None, before_send=None):
         user_data = json.loads(messages[1]["content"])
         catalog = user_data["citation_catalog"]
         teaching_refs = [k for k, v in catalog.items() if v.get("kind") == "teaching"]
