@@ -487,3 +487,33 @@ async def test_triggers_never_call_nl_router(tmp_path: Path, monkeypatch):
             assert scheduled is True and summary is not None and summary.status == "DISPATCHED"
             assert receipt.task_id is not None
             assert sql(db, "SELECT status FROM tasks WHERE task_id = ?", receipt.task_id) == [("SUCCEEDED",)]
+
+
+@pytest.mark.asyncio
+async def test_cloud_router_refuses_classification_past_cost_ceiling_before_sending(monkeypatch):
+    monkeypatch.setenv("EDUFLOW_MODEL_PROVIDER", "gemini")
+    monkeypatch.delenv("EDUFLOW_CLOUD_PROVIDER", raising=False)
+    monkeypatch.delenv("EDUFLOW_CLOUD_BASE_URL", raising=False)
+    monkeypatch.delenv("EDUFLOW_MODEL", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "dummy-key-for-test")
+    # The reserve for a 128-token context and 64 output tokens is 192 micros, inside the 1,000 ceiling, so only
+    # the assembled request's byte bound (the long router prompt) can push the estimate past it.
+    monkeypatch.setenv("EDUFLOW_MODEL_CONTEXT_TOKENS", "128")
+    monkeypatch.setenv("EDUFLOW_MODEL_OUTPUT_TOKENS", "64")
+    monkeypatch.setenv("EDUFLOW_RUN_COST_LIMIT_MICROS", "1000")
+    monkeypatch.setenv("EDUFLOW_INPUT_COST_MICROS_PER_TOKEN", "1")
+    monkeypatch.setenv("EDUFLOW_OUTPUT_COST_MICROS_PER_TOKEN", "1")
+    sent = []
+    real_async_client = httpx.AsyncClient
+
+    def recording_client(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(lambda request: sent.append(request) or httpx.Response(500))
+        return real_async_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", recording_client)
+
+    with pytest.raises(RouterError) as error:
+        await classify_natural_language_request(make_task_request(text="What is the refund policy?"))
+
+    assert error.value.code == "COST_BUDGET_EXHAUSTED"
+    assert sent == []

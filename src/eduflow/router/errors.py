@@ -12,6 +12,7 @@ _MESSAGES = {
     "INVALID_MODEL_OUTPUT": "The model returned invalid routing output.",
     "MODEL_SERVICE_FAILED": "The routing model service failed.",
     "MODEL_TIMEOUT": "The routing model request timed out.",
+    "COST_BUDGET_EXHAUSTED": "The routing model call would exceed the configured cost ceiling.",
     "QUEUE_FULL": "The task queue is currently full.",
     "SCHEDULER_UNAVAILABLE": "The task scheduler is not accepting new requests.",
     "PERSISTENCE_UNAVAILABLE": "Interactive request storage is currently unavailable.",

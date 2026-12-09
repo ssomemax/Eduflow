@@ -268,6 +268,11 @@ async def _cloud_turn(client, endpoint, key, payload, provider):
     return _chat_response(_read_response(response), provider)
 
 
+def uses_cloud_model() -> bool:
+    """Whether model turns leave the machine for a billed cloud provider rather than local Ollama."""
+    return _model_provider() != "ollama"
+
+
 def configured_model_name() -> str:
     """The model the next turn will use: EDUFLOW_MODEL for Ollama, the resolved cloud model otherwise."""
     if _model_provider() == "ollama":

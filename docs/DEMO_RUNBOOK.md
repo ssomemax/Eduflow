@@ -164,7 +164,7 @@ Use the following request shapes in the authorized recording session, with the s
 
 | Operation | Authority | Expected response |
 | --- | --- | --- |
-| `POST /chat` with `{"message":"..."}` | Operator `Authorization: Bearer <token>` | Full mode schedules RAG Q&A through `AsyncOrchestrator` and waits. Success is 200 with `result` and `usage`. A valid request with missing or invalid operator credentials is 403. Invalid bodies return a sanitized 422. |
+| `POST /chat` with `{"message":"..."}` | Operator `Authorization: Bearer <token>` | Full mode schedules RAG Q&A through `AsyncOrchestrator` and waits. Success is 200 with `result` and `usage`. A valid request with missing or invalid operator credentials is 403. With no Operator configured, a cloud model provider also answers 403, so an anonymous caller cannot spend a billed model; only a local Ollama model keeps the unauthenticated direct path. Invalid bodies return a sanitized 422. |
 | `POST /requests?wait=true`, `GET /tasks/{task_id}` | Operator Bearer | 200 for waiting results and task inspection. Without the wait query, dispatch returns 202 and clarification returns 200. |
 | `POST /triggers/assignment-submissions`, `POST /triggers/academic-risk`, `GET /triggers/events/{event_id}` | `X-EduFlow-Event-Token: <token>` | Intake 202 and event lookup 200. Use the intake task ID with an operator for task inspection. |
 | `GET /approvals/{approval_id}`, `POST /approvals/{approval_id}/decision`, `POST /actions/{action_id}/execute` | Reviewer Bearer | Review the proposal before decision. Pending execution is 409. Valid approval permits one effect, and replay returns its existing receipt. |

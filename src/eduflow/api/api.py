@@ -23,13 +23,13 @@ from eduflow.orchestration.scheduler_schemas import TaskSpec
 from eduflow.retrieval.bge import BgeSmallEnEmbedder
 from eduflow.retrieval.index import IndexSettings, RetrievalError, retrieve_documents
 from eduflow.router.application import InteractiveApplication, operator_config
-from eduflow.router.errors import RouterError
+from eduflow.router.errors import RouterError, router_error_detail
 from eduflow.triggers.application import event_source_config, open_trigger_application
 from eduflow.triggers.errors import TriggerError
 from eduflow.workers.qa import ToolExecutionError, run_qa
 
 from .approvals import router as approvals_router
-from .model_client import InvalidModelResponseError, usage_logger, validate_model_config
+from .model_client import InvalidModelResponseError, usage_logger, uses_cloud_model, validate_model_config
 from .requests import OperatorCredentials, interactive_error_response, router as requests_router
 from .schemas import ChatResponse
 from .triggers import router as triggers_router
@@ -218,6 +218,10 @@ async def chat(request: ChatRequest, http_request: Request, credentials: Operato
     if interactive is not None:
         token = credentials.credentials if credentials is not None else None
         return await _scheduled_chat(request.message, interactive, token, state.orchestrator)
+    if uses_cloud_model():
+        # Without a configured Operator nobody can authenticate, and an anonymous caller must not spend a
+        # billed cloud model. The unauthenticated path below stays only for a local Ollama model.
+        return interactive_error_response(router_error_detail(RouterError("FORBIDDEN")))
     try:
         teaching_answer, usage = await run_qa(
             request.message, retrieve=getattr(state, "document_retriever", None)

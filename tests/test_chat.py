@@ -1079,3 +1079,30 @@ async def test_unapproved_passages_alone_leave_no_evidence(client, upstream, ret
     assert result["needs_teacher_review"] is True
     assert "not found" in result["answer"].lower()
     assert "[source:" not in " ".join([result["answer"], *result["key_points"]])
+
+
+async def test_cloud_chat_without_configured_operator_is_refused_before_any_model_call(monkeypatch):
+    monkeypatch.setenv("EDUFLOW_MODEL_PROVIDER", "gemini")
+    monkeypatch.delenv("EDUFLOW_CLOUD_PROVIDER", raising=False)
+    monkeypatch.delenv("EDUFLOW_CLOUD_BASE_URL", raising=False)
+    monkeypatch.delenv("EDUFLOW_MODEL", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "dummy-key-for-test")
+    for name in ("EDUFLOW_OPERATOR_ID", "EDUFLOW_OPERATOR_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    sent = []
+    real_async_client = httpx.AsyncClient
+    asgi = httpx.ASGITransport(app=app)
+
+    def recording_client(*args, **kwargs):
+        if kwargs.get("transport") is not asgi:
+            kwargs["transport"] = httpx.MockTransport(lambda request: sent.append(request) or model_reply())
+        return real_async_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", recording_client)
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=asgi, base_url="http://testserver") as anonymous:
+            response = await anonymous.post("/chat", json={"message": "Explain the refund."})
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+    assert sent == []

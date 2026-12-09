@@ -12,6 +12,7 @@ from eduflow.api.model_client import (
 )
 from eduflow.api.schemas import TokenUsage
 from eduflow.orchestration.budget import effective_model_timeout
+from eduflow.orchestration.model_budget import ReviewRequired, RunBudget
 
 from .errors import RouterError
 from .nl_schemas import RouterDecision, TaskRequest
@@ -103,6 +104,9 @@ async def classify_natural_language_request(request: TaskRequest) -> RouterDecis
     """Classify a validated TaskRequest into RouterDecision without tools or domain side effects."""
     base_url, model, configured_timeout, call_timeout, think = _resolve_router_config(request.correlation_id)
     messages = _build_router_messages(request)
+    # The Router runs before admission, outside any worker budget, so a cloud classification gets its own
+    # pre-send cost check: an authorized request must not be billed past the configured ceiling.
+    budget = RunBudget()
 
     started_at = monotonic()
     status = "error"
@@ -120,10 +124,14 @@ async def classify_natural_language_request(request: TaskRequest) -> RouterDecis
                 tools=None,
                 think=think,
                 response_schema=RouterDecision.model_json_schema(),
+                before_send=budget.check_cloud_send,
             )
         decision = _parse_router_decision(payload)
         status = "success" if decision.disposition == "DISPATCH" else "clarification_required"
         return decision
+    except ReviewRequired as error:
+        status = "budget_exhausted"
+        raise RouterError("COST_BUDGET_EXHAUSTED", correlation_id=request.correlation_id) from error
     except httpx.TimeoutException as error:
         status = "timeout"
         raise RouterError("MODEL_TIMEOUT", correlation_id=request.correlation_id) from error
