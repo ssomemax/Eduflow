@@ -1,6 +1,6 @@
 # EduFlow Worker and Trigger workflows
 
-This specification defines the planned P2 behavior for synthetic records and teaching material. FastAPI and CLI use the same services. The Trigger Engine validates events and evaluates code-defined rules. The Router dispatches validated intents, and the Async Orchestrator owns task admission and execution. P2 supports exactly three Workers and two Trigger types. See [architecture](architecture.md) for process ownership and [contracts](contracts.md) for event identity, task state, and approval.
+This specification defines the P2 behavior for synthetic records and teaching material. FastAPI and CLI use the same services. The Trigger Engine validates events and evaluates code-defined rules. The Router dispatches validated intents, and the Async Orchestrator owns task admission and execution. P2 supports exactly three Workers and two Trigger types. See [architecture](architecture.md) for process ownership and [contracts](contracts.md) for event identity, task state, and approval.
 
 ## Worker contracts
 

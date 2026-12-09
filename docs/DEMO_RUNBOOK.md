@@ -2,9 +2,9 @@
 
 Use a Windows PowerShell terminal at the repository root. The engineering freeze is `27cb020b5c4456998df7d636228bce7e86b0eee3`. Run 4 passed 6/8 P2 domains. Grading and Lesson Prep missed their live quality gates. Record `git rev-parse HEAD` and `git status --short` when preparing the eventual GitHub recording, and identify the published revision there. Review the recorded gate outcomes before introducing the demo. [P2 acceptance report](../evals/P2_ACCEPTANCE_REPORT.md)
 
-## Assignment workspace demo
+## Browser workspace demo
 
-From the repository root, launch the browser demo with the built-in synthetic assignment. The launcher starts a local server, creates a disposable database and uses deterministic model replies.
+From the repository root, launch the browser demo with built-in synthetic work. The launcher starts a local server, creates a disposable database and uses deterministic model replies.
 
 ```powershell
 & .\.venv\Scripts\python.exe -B scripts/workspace_demo.py
@@ -12,11 +12,13 @@ From the repository root, launch the browser demo with the built-in synthetic as
 
 Open [the local workspace](http://127.0.0.1:8000/workspace). The guide starts in Chinese and the header switches between Chinese and English. The launcher prints the three temporary demo role credentials. Use `--port` if port 8000 is in use.
 
-| Page | Demo token | Walkthrough |
-| --- | --- | --- |
-| 事件 / Events | `demo-event-source` | Choose the equivalent-fractions example and submit it. Replay it to get the same event and run IDs. |
-| 运行 / Work | `demo-operator` | Open the grading run and follow its proposal link. |
-| 审核 / Reviews | `demo-reviewer` | Inspect the rubric, submission evidence and proposed score. Approve, record the grade as a separate step, then replay execution to see the original receipt. |
+The top bar shows one capsule per role (`Event source`, `Operator`, `Reviewer`). Each capsule opens a credential popover. In offline demo mode one click verifies the demo credential through the real HTTP auth boundary. With `Operator` signed in, a partial-DOM scheduler meter shows three pips for the active worker slots and a 32-slot queue gauge. It updates without interrupting what you are typing and pauses while `document.hidden`. On viewports `>= 1100px` the **X-Ray Inspector** (`Events / State & Ledger / Trace & Budget / Raw JSON`) stays open on the right side of the `Events`, `Work`, and `Reviews` pages. It shows step trajectories, `Before -> After` ledger write diffs, precondition locks, a 6-stage architecture pipeline, queue and worker timing waterfalls, and cross-role isolation locks.
+
+1. **Grading walkthrough.** As `Event source`, dispatch the registered fractions assignment card (or paste custom JSON under the advanced toggle) and inspect its semantic intake timeline. Replay the original submission, even after reloading, and confirm identical event and run IDs. Follow the run link as `Operator` to inspect the semantic run trajectory, runtime metadata, queue/worker waterfall, and interactive evidence-to-rubric cross-highlighting. As `Reviewer`, open its proposal in the `Reviews` triage inbox and check the two-phase safety gate (0 writes before and after approval). You can click **Pre-check unapproved execute** to run the read-only execution pre-check (`GET /workspace/api/reviews/{approval_id}/execution-check`, HTTP `200` with code `APPROVAL_REQUIRED` and 0 writes). The decision card and the X-Ray Inspector both show its result. The real `POST /actions/{action_id}/execute` returns `409 APPROVAL_REQUIRED` while the approval is pending. Approve, or reject with quick-reason chips and an optional comment. Execute as a separate step, then replay to confirm identical receipts with 0 duplicate writes. You can also edit a pending `grading_feedback` proposal inline, which issues an atomic replacement proposal.
+2. **Academic risk walkthrough.** As `Event source`, dispatch the consecutive-absences and 15-point grade-drop trigger cards separately, inspect the `attendance_status x grades_status` risk rule matrix, and wait for each asynchronous draft link. As `Reviewer`, inspect the pinned risk evidence and preconditions, approve, and execute the simulated release separately.
+3. **Operator walkthrough.** Use the conversational command deck in `Work` with the five scenario cards (`Refund policy question`, `Unsupported question`, `Ambiguous request`, `Equivalent fractions lesson`, `Count attainment`). Check the NL Router `DISPATCH`/`CLARIFICATION` pill, the versioned policy citations, the `Not Found` abstention, the lesson step retries and replans, and the exact `2/3` attainment result. Click any turn or run row to see its trajectory and raw JSON in the X-Ray Inspector.
+
+The mode badge identifies the synthetic policy library and deterministic replies used by the loopback launcher.
 
 An optional `--data-dir` accepts the extracted synthetic `eduflow-demo-data` pack for the separate current and superseded revision examples. Stop the launcher with Ctrl+C to discard the demo stores. The regular FastAPI server uses its own configured roles, data, and model.
 
@@ -24,21 +26,14 @@ An optional `--data-dir` accepts the extracted synthetic `eduflow-demo-data` pac
 
 The browser demo and deterministic transcript run offline. The cloud benchmark uses an existing Google AI Studio project's quota and the frozen synthetic cases.
 
-Set `GEMINI_API_KEY` in the server environment. If you saved it as a Windows user variable, load it into the terminal that starts the evaluator. The runner selects `EDUFLOW_MODEL_PROVIDER=gemini` and `EDUFLOW_MODEL=gemini-3.8-flash`, fixes the evaluation settings, and uses the configured model through Google's OpenAI-compatible endpoint. [Google Gemini compatibility](https://ai.google.dev/gemini-api/docs/openai)
+Set `GEMINI_API_KEY` as a Windows user environment variable. The commands below read the current user value and use the Gemini Chat Completions endpoint. The default model is `gemini-3.5-flash-lite`. The Gemini endpoint accepts only `GEMINI_API_KEY`. Advanced overrides are `EDUFLOW_CLOUD_BASE_URL` with `EDUFLOW_CLOUD_API_KEY` (custom endpoints only; a built-in provider refuses a base URL on another host), `EDUFLOW_CLOUD_MODEL` (an `EDUFLOW_MODEL` left over from an Ollama setup stops startup instead of being ignored) and optional `EDUFLOW_CLOUD_REASONING_EFFORT` (`minimal`, `low`, `medium` or `high`). [Google compatibility documentation](https://ai.google.dev/gemini-api/docs/openai)
 
 ```powershell
-$py = (Resolve-Path .venv/Scripts/python.exe).Path
-if (!$env:GEMINI_API_KEY) {
-    $env:GEMINI_API_KEY = [Environment]::GetEnvironmentVariable('GEMINI_API_KEY', 'User')
-}
-$dev = Join-Path $env:TEMP ('eduflow-cloud-dev-' + [guid]::NewGuid().ToString('N'))
-$full = Join-Path $env:TEMP ('eduflow-cloud-full-' + [guid]::NewGuid().ToString('N'))
-& $py -B evals/p2_cloud_eval.py --phase dev --output-dir $dev
-if ($LASTEXITCODE -ne 0) { throw "DEV evaluation stopped. Read $dev\summary.json." }
-& $py -B evals/p2_cloud_eval.py --phase full --dev-report (Join-Path $dev 'summary.json') --output-dir $full
+$env:GEMINI_API_KEY = [Environment]::GetEnvironmentVariable('GEMINI_API_KEY', 'User'); & .\.venv\Scripts\python.exe -B evals/p2_cloud_eval.py --smoke --output-dir (Join-Path $env:TEMP 'eduflow-run5-smoke')
+$env:GEMINI_API_KEY = [Environment]::GetEnvironmentVariable('GEMINI_API_KEY', 'User'); & .\.venv\Scripts\python.exe -B evals/p2_cloud_eval.py --phase full --dev-report (Join-Path $env:TEMP 'eduflow-run5-smoke\summary.json') --output-dir (Join-Path $env:TEMP 'eduflow-run5-full')
 ```
 
-DEV checks grading JSON, routing, a tool round trip and lesson preparation independently of the frozen cases. The full run requires a passing DEV report for the same adapter and model. Its summary identifies the base commit and evaluated working-tree hash, stores the original gate reports, and records HTTP status, timings and token counts without request headers or bodies. Authentication, billing or quota failures stop further Gemini calls. Run the engineering gates without cloud access using `--phase offline` and a fresh output directory. [Gemini evaluation record](../evals/CLOUD_EVAL_RUN5.md)
+Use fresh output directories. Grading runs on the audited `p2_v3` cases ([decision](decisions.md#p2-v3-grading-fixtures)); routing and lesson preparation stay on `p2_v2`. Smoke uses grading cases `P2V3-GRADE-03` and `P2V3-GRADE-05` and two lesson cases that missed Run 4 criteria. Review the results before starting the full 116 cases. If a grading smoke case only misses score agreement or fails closed on a rejected model output, the owner may approve one full run with `--accept-smoke-miss <case_id>`; the summary and report record the approval, and the full run still scores that case. The runner spaces request starts by at least 4.8 seconds, counts retries against its 500-request cap and records provider quota stops as `INCOMPLETE`. [Run 5 record](../evals/CLOUD_EVAL_RUN5.md)
 
 ## Offline walkthrough
 
@@ -56,7 +51,7 @@ $demo.effects
 & $eduPython -B -m pytest -q -p no:cacheprovider -o asyncio_default_fixture_loop_scope=function tests/test_p2_demo.py
 ```
 
-The driver calls the public FastAPI routes in-process through its ASGI transport and invokes the real CLI command dispatcher with JSON stdin. It gives the two interfaces separate business and checkpoint SQLite stores seeded with equivalent synthetic inputs. FastAPI starts and stops through its application lifespan. The CLI opens its database independently after the main API session closes. The command pins its operations to temporary files, uses in-memory synthetic credentials, and deletes the stores and index on exit. The captured transcript and usage log are available at the directory printed by `$demoEvidence`.
+The driver calls the public FastAPI routes in-process through its ASGI transport and invokes the real CLI command dispatcher with JSON stdin. It gives the two interfaces separate business and checkpoint SQLite stores seeded with equivalent synthetic inputs. FastAPI starts and stops through its application lifespan. The CLI opens its database independently after the main API session closes. The command pins its operations to temporary files, uses in-memory synthetic credentials, and deletes the stores and index on exit. The captured transcript and usage log sit in the directory that `$demoEvidence` prints.
 
 The offline adapter returns structured fixture responses at the model HTTP boundary. Application parsing, tools, SQLite, scheduler, Triggers and approval still execute. The demo uses the D5 development corpus and the `DEV-RISK-01` development fixture. The demo reopens the persisted conversation messages and student fact after the FastAPI lifespan exits. Fault workloads use controlled read-only Worker doubles in both modes. Their injected timeout is 100 ms. The production defaults remain 60 s Worker, 30 s model call and 15 s shutdown grace.
 

@@ -1,6 +1,6 @@
-# Proposed P1 technology decisions
+# EduFlow technology decisions
 
-This baseline is proposed for supervisory review. P1 adds no dependencies or runtime configuration.
+The table below is the P1 baseline that went to supervisory review. P1 added no dependencies or runtime configuration. Later sections record decisions made during P2.
 
 | Area | Proposed baseline | Alternative and trade-off |
 | --- | --- | --- |
@@ -46,4 +46,16 @@ P2 evaluation and runtime retrieval standardize on D5's pinned offline local den
 
 Based on Op 3A live calibration against `qwen3.5:9b` (`100% GPU` offload on RTX 5060: `5/5` solo DEV runs passing under `60/30/15`, `3/3` mixed concurrent batch completing in `30.0026s`, and clean `15.0249s` graceful shutdown drain leaving `0` nonterminal tasks), production `SchedulerConfig` defaults in [scheduler_schemas.py](../src/eduflow/orchestration/scheduler_schemas.py) remain locked at `60.0s` Worker deadline, `30.0s` model-call cap, and `15.0s` shutdown grace (`max_active=3`, `max_queued=32`).
 
-Hardware caveat: submitting 3 simultaneous multi-step Lesson Preparation or Grading tasks on a single 8 GiB local GPU serializes Ollama calls and can exceed `60.0s` through GPU queue contention. Held-out P2 AI-quality evaluations therefore run sequentially at `max_active=1` to measure model quality cleanly without single-GPU serialization distortion.
+Hardware caveat: submitting 3 simultaneous multi-step Lesson Preparation or Grading tasks on a single 8 GiB local GPU serializes Ollama calls and can exceed `60.0s` through GPU queue contention. Held-out P2 AI-quality evaluations run sequentially at `max_active=1`, so single-GPU serialization does not distort the quality measurement.
+
+## P2 v3 grading fixtures
+
+Approved by the project owner on 2026-12-09 after an audit of the frozen `p2_v2` grading cases. In five cloud runs the repeated grading misses came from rubric defects, not model behavior. Cases 07, 14 and 19 stated a component's points and then deducted the same points again for a wrong claim, so a missing component could be subtracted twice. Case 10 credited an explanation absent from the evidence. In Run 6, cases 07 and 14 produced all of the emitted-score error (37.5 pp over 17 grades). Two reference rationales kept generator monologue, cases 04 and 18 contradicted their own evidence, and the evidence was a grader's narration of the deductions rather than student work.
+
+Grading acceptance now uses `data/synthetic/p2_v3/grading_cases.json`, pinned by [p2_v3_freeze.json](../evals/p2_v3_freeze.json). Each criterion lists all-or-nothing components whose points sum to its maximum, with no deduction clauses. Evidence is the student's own work. A per-case `reference_breakdown` that is never sent to the model derives every reference score. [test_p2_v3_grading_data.py](../tests/test_p2_v3_grading_data.py) enforces these rules. Gates and thresholds are unchanged. Routing and lesson preparation keep their `p2_v2` cases, and `p2_v2` stays frozen as the historical record. The grading report adds a diagnostic criterion-level MAE that is not gated.
+
+## Lesson readability guard and cloud spending limits
+
+Recorded 2026-12-09 after the owner's review of the Run 7 lesson material. Five of twelve lessons showed text no teacher or family should read: a visible self-correction, raw risk citation keys, record IDs and reason codes in the parent letter, and the parent letter repeated in the teacher text. [lesson_preparation.py](../src/eduflow/workers/lesson_preparation.py) now rejects such a step as `lesson_draft_quality` and allows one corrective re-answer per run that lists the problems. A second failure fails closed like any invalid output. One retry recovers the common slip and keeps the run bounded inside the step-attempt budget. The guard checks readability. Factual correctness of lesson content still needs the human sign-off. The workspace shows validated risk `evidence_refs` as numbered record labels. It shows the intervention draft verbatim, because that is the exact text a reviewer approves for delivery.
+
+A built-in cloud provider (`gemini`, `packet`) only connects to its own host. A different endpoint needs an explicit custom `EDUFLOW_CLOUD_PROVIDER`, so a gateway URL and key inherited from an evaluation shell cannot receive a service's student evidence. Cloud APIs bill whatever input they accept, unlike Ollama, where `num_ctx` truncates input. Before each cloud send, the application checks the run cost ceiling against the UTF-8 size of the assembled request. No tokenizer emits more tokens than input bytes, so the bound is safe. It runs loose, about three to four times real usage for English JSON. Applied to the token budget it would refuse ordinary Run 7 calls, so it guards the cost ceiling only. A reply without input usage is charged at that bound.

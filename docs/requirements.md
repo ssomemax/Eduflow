@@ -1,6 +1,6 @@
 # EduFlow requirements
 
-This document records the approved P1 scope and the criteria for accepting P2. The application is planned. P2 operators work with synthetic records and self-authored teaching material.
+This document records the approved P1 scope and the criteria for accepting P2. The P2 application is built, and the [README](../README.md#verification-snapshot) records its current verification results. P2 operators work with synthetic records and self-authored teaching material.
 
 | User | Use case |
 | --- | --- |

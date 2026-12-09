@@ -1,6 +1,6 @@
-# Proposed P1 architecture
+# EduFlow architecture
 
-The Router handles dialogue and dispatch. An in-process orchestrator manages independent tasks and bounded concurrency. Worker contexts are isolated per invocation. The Approval Service guards grade modifications and simulated message release. Approval and task lifecycles are separate. This specification describes the P2 design. Repository directories are placeholders for planned components.
+The Router handles dialogue and dispatch. An in-process orchestrator manages independent tasks and bounded concurrency. Worker contexts are isolated per invocation. The Approval Service guards grade modifications and simulated message release. Approval and task lifecycles are separate. This specification describes the P2 design, and the components now live under [`src/eduflow/`](../src/eduflow/). Where the implementation departs from it, such as dense retrieval, [technology decisions](decisions.md) records the change.
 
 ## Responsibilities
 
@@ -57,7 +57,7 @@ SQLite retains committed task metadata, transition history, results, and approva
 
 ## Model budgets and audit retention
 
-QA, Grading, and Lesson Prep share model limits. The default context and output limits are 4,096 and 2,048 tokens per call, configurable with `EDUFLOW_MODEL_CONTEXT_TOKENS` and `EDUFLOW_MODEL_OUTPUT_TOKENS`. Each run defaults to 49,152 total tokens under `EDUFLOW_RUN_TOKEN_BUDGET`. Before a call, the worker requires room for the full context and output allowances. It then charges Ollama's reported usage, substituting the corresponding allowance for each missing count. Set `EDUFLOW_RUN_COST_LIMIT_MICROS` with `EDUFLOW_INPUT_COST_MICROS_PER_TOKEN` and `EDUFLOW_OUTPUT_COST_MICROS_PER_TOKEN` to enforce a run cost ceiling in the configured microunits. Budget exhaustion stops the run and creates no approval or effect.
+QA, Grading, and Lesson Prep share model limits. The default context and output limits are 4,096 and 2,048 tokens per call, configurable with `EDUFLOW_MODEL_CONTEXT_TOKENS` and `EDUFLOW_MODEL_OUTPUT_TOKENS`. Each run defaults to 49,152 total tokens under `EDUFLOW_RUN_TOKEN_BUDGET`. Before a call, the worker requires room for the full context and output allowances. It then charges Ollama's reported usage, substituting the corresponding allowance for each missing count. Set `EDUFLOW_RUN_COST_LIMIT_MICROS` with `EDUFLOW_INPUT_COST_MICROS_PER_TOKEN` and `EDUFLOW_OUTPUT_COST_MICROS_PER_TOKEN` to enforce a run cost ceiling in the configured microunits. Cloud providers bill whatever input they accept, so each cloud request is checked against the ceiling before sending, using the UTF-8 size of the assembled request as an upper bound on its input tokens. Budget exhaustion stops the run and creates no approval or effect.
 
 Scheduled model usage and QA tool events carry task and correlation IDs, version stamps, and a stop reason when available. Terminal scheduler transitions persist the last applicable versions and stopping reason alongside the immutable SQLite audit record. Earlier transitions and older history may lack version stamps.
 
