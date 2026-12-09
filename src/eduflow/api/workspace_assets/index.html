@@ -9,29 +9,59 @@
   <script type="module" src="/workspace/assets/workspace.js"></script>
 </head>
 <body>
-  <aside class="sidebar">
-    <a class="brand" href="#/guide">
-      <span aria-hidden="true" class="brand-mark">E</span>
-      <span>EduFlow<span class="brand-subtitle" id="brand-subtitle">工作台</span></span>
-    </a>
-    <nav aria-label="工作台导航">
-      <a href="#/guide" data-area="guide">演示</a>
-      <a href="#/events" data-area="events">事件</a>
-      <a href="#/work" data-area="work">运行</a>
-      <a href="#/reviews" data-area="reviews">审核</a>
-    </nav>
-  </aside>
-  <main class="workspace" id="main-content">
-    <header class="workspace-header">
-      <h1 id="page-title">演示</h1>
-      <div class="session">
-        <span id="session-label"></span>
-        <button class="button secondary" id="sign-out" type="button" hidden>退出登录</button>
-        <button class="button secondary language" id="language" type="button" lang="en">English</button>
+  <header class="topbar" id="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="#/guide">
+        <span aria-hidden="true" class="brand-mark">E</span>
+        <span>EduFlow<span class="brand-subtitle" id="brand-subtitle">工作台</span></span>
+      </a>
+      <nav class="topnav" aria-label="工作台导航">
+        <a href="#/guide" data-area="guide">演示</a>
+        <a href="#/events" data-area="events">事件</a>
+        <a href="#/work" data-area="work">运行</a>
+        <a href="#/reviews" data-area="reviews">审核</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <span class="offline-badge" id="offline-badge" hidden>离线回放</span>
+      <div class="role-capsule-wrap">
+        <div class="role-status" id="role-status"></div>
+        <div class="role-popover" id="role-popover" hidden></div>
       </div>
-    </header>
-    <div id="view" class="content"></div>
-    <noscript>请启用 JavaScript 以打开 EduFlow 工作台。</noscript>
-  </main>
+      <div class="capacity" id="capacity" hidden></div>
+      <button class="button secondary" id="sign-out" type="button" hidden>退出登录</button>
+      <button class="button secondary language" id="language" type="button" lang="en">English</button>
+      <button class="button secondary inspector-toggle" id="inspector-toggle" type="button" hidden aria-expanded="false">透视舱</button>
+    </div>
+  </header>
+
+  <div class="workbench-shell" id="workbench-shell">
+    <main class="workspace" id="main-content">
+      <header class="workspace-header">
+        <div class="workspace-heading">
+          <h1 id="page-title">演示</h1>
+          <span class="session-pill" id="session-label"></span>
+        </div>
+      </header>
+      <ol class="demo-stepper" id="demo-stepper" hidden></ol>
+      <div id="view" class="content"></div>
+      <noscript>请启用 JavaScript 以打开 EduFlow 工作台。</noscript>
+    </main>
+
+    <aside class="inspector" id="inspector" aria-label="工程透视舱" hidden>
+      <div class="inspector-header">
+        <div class="inspector-title-group">
+          <span class="inspector-kicker" id="inspector-kicker">X-Ray</span>
+          <h2 id="inspector-title">工程透视舱</h2>
+        </div>
+        <div class="inspector-actions">
+          <button class="icon-button" id="inspector-width" type="button" title="切换宽度" aria-label="切换宽度">⬌</button>
+          <button class="icon-button" id="inspector-close" type="button" title="收起透视舱" aria-label="收起透视舱">✕</button>
+        </div>
+      </div>
+      <div class="inspector-tabs" id="inspector-tabs" role="tablist"></div>
+      <div class="inspector-body" id="inspector-body"></div>
+    </aside>
+  </div>
 </body>
 </html>

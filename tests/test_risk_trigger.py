@@ -671,6 +671,11 @@ async def test_requalification_after_nonqualifying_revision_and_unchanged_eviden
         assert r3.task_id == r2.task_id and r3.thread_id == r2.thread_id
         assert s3 is not None and s3.case_revision == 2 and s3.reused_case_revision is True and s3.origin_event_id == "evt-req-2"
         assert sql(db, "SELECT COUNT(*) FROM admitted_completion_tasks") == [(1,)]
+        # The workspace event list must show the reused case's run, not a blank task_id.
+        from eduflow.api.workspace_queries import read_trigger_events
+        listed = {row.event_id: row.task_id for row in read_trigger_events(db, 10)}
+        assert listed["evt-req-3"] == listed["evt-req-2"] == r2.task_id
+        assert listed["evt-req-1"] is None
 
 
 def test_concurrent_barrier_and_cross_trigger_idempotency_conflict(tmp_path: Path):
@@ -820,6 +825,11 @@ async def test_risk_lesson_requires_pinned_claims_and_final_example_check(tmp_pa
     required_risk_terms = (
         "student mastery", "completed worksheets or activities", "external advising",
         "cohort placement", "skills gaps", "only when risk_context explicitly documents",
+        "step's content, write a Learning support: section with a concrete classroom action",
+        "addresses all pinned risk reason codes",
+        "Ground risk claims in cited risk: entries",
+        "details in cited teaching materials",
+        "separate intervention_message_draft",
     )
     guidance = execution["risk_guidance"]
     execution_requirements = execution["execution_requirements"]
