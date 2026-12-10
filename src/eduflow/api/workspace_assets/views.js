@@ -715,7 +715,7 @@ function turnCard(turn, actions) {
     class: "turn-card" + (actions.selectedInspectId === turn.id ? " is-selected" : ""),
   },
   el("div", { class: "turn-prompt" },
-    el("span", {}, turn.text),
+    el("span", { class: "hand" }, turn.text),
     turn.structured && el("span", { class: "tag" }, t("Structured request")),
     el("span", { class: "muted" }, t("You"))),
   routerRow,
@@ -1450,11 +1450,31 @@ function executionReceipt(receipt, approval, actions) {
     button(t("Replay request"), (control) => actions.execute(control, approval), "secondary"));
 }
 
-function proposalSummary(proposal, gradingResult, riskContext, courseName, learnerName) {
+// The seal is the only mark a human reviewer leaves. It stamps in when the reviewer's own action
+// moves the proposal past PENDING_APPROVAL on this page, not on every re-render.
+const sealLabels = { APPROVED: "Approved", EXECUTED: "Signed off" };
+const sealSeen = new Map();
+
+function seal(approvalId, status) {
+  const previous = sealSeen.get(approvalId);
+  sealSeen.set(approvalId, status);
+  const label = sealLabels[status];
+  if (!label) return null;
+  const fresh = previous !== undefined && previous !== status;
+  return el("span", { class: "seal" + (fresh ? " is-fresh" : ""), role: "img", "aria-label": t(label) }, t(label));
+}
+
+function proposalSummary(approval, gradingResult, riskContext, courseName, learnerName) {
+  const { proposal, status } = approval;
   const isGrade = proposal.action_type === "CHANGE_RECORDED_GRADE";
+  // Until a reviewer approves, the score is the AI's pencil draft; a rejected draft is struck through.
+  const draft = status === "PENDING_APPROVAL";
+  const stamp = seal(approval.approval_id, status);
   const head = isGrade
     ? el("div", { class: "score-hero-row" },
-      el("p", { class: "score" }, proposal.payload.proposed_score + " / " + proposal.payload.maximum_score),
+      el("p", { class: "score" + (draft ? " is-draft" : status === "REJECTED" ? " is-rejected" : "") },
+        proposal.payload.proposed_score + " / " + proposal.payload.maximum_score),
+      draft && el("span", { class: "draft-label" }, t("AI draft")),
       (() => {
         const meter = el("div", { class: "score-meter" });
         const fill = el("div", { class: "score-meter-fill" });
@@ -1462,11 +1482,13 @@ function proposalSummary(proposal, gradingResult, riskContext, courseName, learn
         fill.style.width = pct + "%";
         meter.append(fill);
         return meter;
-      })())
+      })(),
+      stamp)
     : el("div", { class: "inline-subcard" },
       el("div", { class: "action-row" },
         el("span", { class: "tag" }, t("Recipient") + ": " + t(proposal.target.recipient_kind === "PARENT" ? "Parent" : "Student")),
-        copyChip(proposal.target.recipient_id)),
+        copyChip(proposal.target.recipient_id),
+        stamp),
       el("p", { class: "message-body" }, proposal.payload.body));
 
   const uncertaintyCallout = gradingResult?.uncertainty?.length
@@ -1523,8 +1545,8 @@ function decisionSummary(decision) {
     [t("Decision"), decision.decision === "APPROVE" ? t("Approved") : t("Rejected")],
     [t("Reviewer"), decision.reviewer_id],
     [t("Decided"), formatTime(decision.decided_at)],
-    ...(decision.reason ? [[t("Reason"), decision.reason]] : []),
-    ...(decision.comment ? [[t("Approval comment (optional)"), decision.comment]] : []),
+    ...(decision.reason ? [[t("Reason"), el("span", { class: "hand red-pen" }, decision.reason)]] : []),
+    ...(decision.comment ? [[t("Approval comment (optional)"), el("span", { class: "hand red-pen" }, decision.comment)]] : []),
   ]));
 }
 
@@ -1561,7 +1583,7 @@ export function reviewDetail(detail, actions) {
     ...head,
     lineage(detail),
     twoPhaseGateStrip(approval.status, ledger),
-    proposalSummary(proposal, grading_result, risk_context, course_name, learner_name),
+    proposalSummary(approval, grading_result, risk_context, course_name, learner_name),
     grading_input && gradingEvidence(grading_input, grading_result),
     decisionSummary(decision),
     reviewActions(approval, actions),
@@ -1786,10 +1808,16 @@ export function guide(demo, { trackData, roleSignedMap } = {}) {
     ["reviews", data.approvalId, "Execute and review receipt", "Record the approved grade and replay the same action to see its original receipt."],
   ];
   const readiness = roleSignedMap
-    ? el("div", { class: "tag-list" },
+    ? el("ul", { class: "readiness", "aria-label": t("Role readiness") },
       ...Object.entries(roleSignedMap).map(([roleName, signed]) =>
-        badge(signed ? "SUCCEEDED" : "NO_DISPATCH", t(roleName) + " · " + t(signed ? "Signed in" : "Signed out"))))
+        el("li", { class: signed ? "is-signed" : "is-empty" },
+          el("span", { class: "role-dot", "aria-hidden": "true" }),
+          t(roleName),
+          el("span", { class: "visually-hidden" }, t(signed ? "Signed in" : "Signed out")))))
     : null;
+  // Each step is marked by whoever acts in it: the system prints, the AI pencils, a waiting
+  // reviewer is highlighted and only the reviewer's execution carries the seal.
+  const marks = ["print", "pencil", "highlight", "stamp"];
   return el("div", { class: "guide" },
     el("section", { class: "demo-hero" },
       el("div", { class: "demo-hero-copy" },
@@ -1801,9 +1829,12 @@ export function guide(demo, { trackData, roleSignedMap } = {}) {
         el("p", { class: "demo-token-hint" }, t("Use the role tokens printed by the local demo launcher."))),
       el("div", { class: "demo-flow" }, el("h2", {}, t("Workflow")),
         el("ol", {}, ...steps.map(([area, id, title, description], idx) =>
-          el("li", {},
-            el("a", { href: href(area, id) },
-              (idx < stage ? "✓ " : idx === stage ? "● " : "") + t(title)),
+          el("li", { "aria-current": idx === stage ? "step" : null },
+            el("span", { class: "flow-mark " + marks[idx], "aria-hidden": "true" }),
+            el("span", {},
+              el("a", { href: href(area, id) }, t(title)),
+              idx < stage && el("span", { class: "step-check" },
+                el("span", { "aria-hidden": "true" }, "✓"), el("span", { class: "visually-hidden" }, t("Completed")))),
             el("p", {}, t(description))))))),
     el("section", { class: "demo-secondary" },
       el("a", { class: "panel", href: href("events", null) + "?scenario=risk" },

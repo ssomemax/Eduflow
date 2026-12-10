@@ -200,7 +200,7 @@ function renderRoleBar() {
       class: "role-chip " + (signed ? "is-signed" : "is-empty"),
       "aria-expanded": uiState.openRolePopover === name ? "true" : "false",
     }, el("span", { class: "role-dot", "aria-hidden": "true" }),
-      t(name) + " · " + t(signed ? "Signed in" : "Signed out"));
+      t(name), el("span", { class: "visually-hidden" }, t(signed ? "Signed in" : "Signed out")));
     chip.addEventListener("click", (event) => {
       event.stopPropagation();
       uiState.openRolePopover = uiState.openRolePopover === name ? null : name;
@@ -283,7 +283,8 @@ function renderShell(area) {
   renderSteps();
   for (const link of navigation) {
     const targetRole = roles[link.dataset.area];
-    link.textContent = t(navigationLabels[link.dataset.area]) + (targetRole ? " · " + t(targetRole) : "");
+    link.replaceChildren(t(navigationLabels[link.dataset.area]),
+      ...(targetRole ? [el("span", { class: "nav-role" }, t(targetRole))] : []));
     if (link.dataset.area === area) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
