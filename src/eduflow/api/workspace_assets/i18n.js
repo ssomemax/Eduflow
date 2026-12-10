@@ -448,7 +448,9 @@ const zh = {
   "Trigger scenarios": "内置事件场景投递",
   "Attendance & grade risk": "考勤与成绩风险模拟",
   "Event intake timeline": "事件受理轨迹",
-  "Role readiness": "三角色就绪状态"
+  "Role readiness": "三角色就绪状态",
+  "AI draft": "AI 草稿",
+  "Signed off": "已签发"
 };
 
 export function t(label) {
